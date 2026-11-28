@@ -177,11 +177,17 @@ def <a href="https://github.com/NVIDIA-NeMo/RL/blob/a723b597b630b3255319f0daff05
 <div class="hl">Only under <code>include</code> does a meaningless reward (E) move the advantages of rollouts that train. <code>exclude_infra</code> removes that, and unlike <code>exclude</code> it keeps a policy-caused failure (D) in the baseline, because a timeout is a real result. It is opt-in, so existing recipes do not change.</div>
 <p>The review has no training bug. It asks for:</p>
 <ul>
-<li>The guide and one test say OSWorld masks evaluator errors with no kind. At RL's Gym pin, OSWorld tags them <code>infrastructure_error</code>. This is wording only; the row is still left out.</li>
-<li>Shorter comments and docstrings, 1–2 lines each.</li>
-<li>A test that can tell a per-rollout <code>infra_failure_sample_rate</code> from a per-row one.</li>
+<li>A reason for keeping <code>include</code> as the default, and an <code>include</code> vs <code>exclude_infra</code> training run.
+<span class="cref"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4968#discussion_r4569359664">C1 — grpo.py:432</a></span></li>
+<li>The guide and one test say OSWorld masks evaluator errors with no kind. At RL's Gym pin, OSWorld tags them <code>infrastructure_error</code>. This is wording only; the row is still left out.
+<span class="cref"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4968#discussion_r4728713906">C2 — grpo.md:368</a></span></li>
+<li>Shorter comments and docstrings, 1–2 lines each.
+<span class="cref"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4968#discussion_r4728713999">C3 — rollouts.py:444</a></span></li>
+<li>A test that can tell a per-rollout <code>infra_failure_sample_rate</code> from a per-row one.
+<span class="cref"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4968#discussion_r4728714070">C4 — test_selected_forest_boundaries.py:1471</a></span></li>
 <li>A fix to the PR description: the SWE agents do tag limits and timeouts with policy kinds, so those rows vote under <code>exclude_infra</code>, as under <code>include</code>.</li>
 </ul>
+<p class="sub">The comment links open once the review is published.</p>
 </div>
 </body>
 </html>
