@@ -185,7 +185,7 @@ def <a href="https://github.com/NVIDIA-NeMo/RL/blob/a723b597b630b3255319f0daff05
 <span class="cref"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4968#discussion_r4728713999">C3 — rollouts.py:444</a></span></li>
 <li>A test that can tell a per-rollout <code>infra_failure_sample_rate</code> from a per-row one.
 <span class="cref"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4968#discussion_r4728714070">C4 — test_selected_forest_boundaries.py:1471</a></span></li>
-<li>A test tying the example YAML's kind list to the code default, so a Gym bump cannot leave the list every recipe runs out of date.
+<li>A check over every shipped config that its kind list still holds every default kind, so a Gym bump cannot leave the list recipes run out of date.
 <span class="cref"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4968#discussion_r4728879218">C5 — grpo_math_1B.yaml:17</a></span></li>
 <li>A startup check of every configured kind name against Gym's list, so a typo cannot silently move rows out of the baseline.
 <span class="cref"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4968#discussion_r4728879271">C6 — grpo.py:442</a></span></li>
