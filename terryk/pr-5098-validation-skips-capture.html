@@ -183,7 +183,8 @@ async def <a href="https://github.com/NVIDIA-NeMo/RL/blob/cceb2ebaeef0343bd207ac
 <p>No one yet. Only the single controller passes <a href="https://github.com/NVIDIA-NeMo/RL/blob/cceb2ebaeef0343bd207ac253e93f503d8f71f5e/nemo_rl/algorithms/single_controller_utils/setup.py#L919"><code>token_capture</code></a> to the Gym actor, and it <a href="https://github.com/NVIDIA-NeMo/RL/blob/cceb2ebaeef0343bd207ac253e93f503d8f71f5e/nemo_rl/algorithms/single_controller.py#L4818">has no validation loop yet</a>. The three validate functions that pass the flag run on actors built without capture, so the mark changes nothing there today.</p>
 
 <div class="hl"><b>So what.</b> The PR adds the RL half of a two-repo change, and it is ready for when validation runs with capture on. One thing that change will need: the old training loops' batch builder reads <a href="https://github.com/NVIDIA-NeMo/RL/blob/cceb2ebaeef0343bd207ac253e93f503d8f71f5e/nemo_rl/experience/rollouts.py#L3542"><code>input_message_log[0]</code></a>, so it can't use any result from step ④, captured or skipped. Whoever turns on validation with capture must read the reward from <code>full_result</code> instead. The review asks for one small change: a shorter docstring on <code>_skipped_capture_result</code>.
-<!--CREF--></div>
+</div>
+<p class="cref">🟡 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5098#discussion_r4743870311">review comment C3 — nemo_gym.py:2098</a></p>
 
 </div>
 </body>
