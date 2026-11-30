@@ -99,8 +99,8 @@ NeMo-RL links pinned to <code>6264d87a</code>; vLLM links pinned to v0.33.0 (<co
       just before vLLM launches the inner workers. A startup check fails fast if the plugin isn't installed.</dd>
   <dt>Status</dt>
   <dd><span class="verdict good">Fixed by this PR</span> — the author's vLLM 0.33 runs got one report per
-      inner worker for both engines. A smaller design is proposed in review comment C13
-      (<a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4090-plugin-vs-copy.html">page 2</a>).</dd>
+      inner worker for both engines. A plugin-free design was considered and not pursued
+      (<a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4090-plugin-vs-copy.html">page 2</a> explains why).</dd>
 </dl>
 </div>
 
@@ -268,8 +268,8 @@ The plugin itself is <a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c
 </table></div>
 
 <div class="warn"><b>So what.</b> The plugin works and fixes the two broken rows. But look at the last row: when the flag
-stays off, the inner workers already get working settings just by copying the outer actor. Review comment C13 asks to
-use that copy for every setup and drop the plugin.
+stays off, the inner workers already get working settings just by copying the outer actor. That copy could replace the
+plugin for traces, but not for per-GPU metrics, so the plugin stays.
 <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4090-plugin-vs-copy.html">Page 2</a> puts the two designs side by side.</div>
 
 </div>

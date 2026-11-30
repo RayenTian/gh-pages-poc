@@ -89,7 +89,7 @@ NeMo-RL links pinned to <code>6264d87a</code>; vLLM links pinned to v0.33.0 (<co
   <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4090-traces-for-every-rank.html">round 1 · what the fix did</a>
   <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4090-who-am-i-profiling.html">round 1 · cleanup problem</a>
 </nav>
-<p class="chainnote">Four pages on this PR. Read page 1 first if "outer actor", "inner worker" or "plugin" are new.</p>
+<p class="chainnote">Four pages on this PR. Read page 1 first if "outer actor", "inner worker" or "plugin" are new. "Copy from the outer actor" is what the review first called "inheritance"; it has nothing to do with class inheritance.</p>
 
 <div class="status">
 <dl>
@@ -98,8 +98,9 @@ NeMo-RL links pinned to <code>6264d87a</code>; vLLM links pinned to v0.33.0 (<co
   <dt>This PR</dt>
   <dd>Keeps the flag, then uses a vLLM plugin to overwrite vLLM's swap with NeMo-RL's settings.</dd>
   <dt>Status</dt>
-  <dd><span class="verdict open">Proposed — not implemented.</span> Review comment C13 asks to stop setting the flag
-      and let vLLM copy the outer actor's settings instead. Nothing below the "C13" label exists in the PR.</dd>
+  <dd><span class="verdict good">Decided: keep the plugin.</span> The copy route (once review comment C13) is
+      <b>not pursued</b>, because per-GPU metrics for each inner worker need the plugin anyway (see the last box).
+      Nothing below the "C13" label exists in the PR; it stays here only to explain the choice.</dd>
 </dl>
 </div>
 
@@ -259,11 +260,13 @@ def _create_engine(self):
 <tr><td>Sync engine: near-empty file from the outer actor</td><td>Yes, named <code>vllm_generation_worker_*</code></td><td class="meh">Yes, now named <code>vllm_tp_worker_*</code> like the real ones, so a count must skip it</td></tr>
 </table></div>
 
-<div class="warn"><b>How to decide.</b> If per-GPU metrics for each inner worker matter, the plugin is the only way to get them,
-and that feature is the plugin's real reason to exist. The review (C14) asks to split that feature into its own PR. Without it,
-the copy route gets the same traces with no vLLM patch and nothing to install, so C13 recommends it, provided the author's sync TP = 2 run
-confirms it. Either way the traces work. This is a choice about upkeep, not correctness.
-<p class="cref">🟠 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4090#discussion_r4745547808">review comment C13 — vllm_worker.py:700</a>
+<div class="warn"><b>Decision: keep the plugin.</b> nsys can sample a GPU's hardware metrics (SM activity, memory bandwidth) from
+only one process at a time, and at TP &gt; 1 every inner worker can see every GPU on the node. So each inner worker must be told
+its own GPU id. vLLM hands all inner workers the same copied settings, so only code that runs as vLLM creates each worker can do
+that, which is the plugin's wrapper around vLLM's <code>ray</code>. Once the plugin is needed for that, the copy route's main
+advantage (no vLLM patch, nothing to install) is gone, and one mechanism the author has run on GPUs beats two.
+The review now asks for fixes to the GPU-metrics part instead (C14), and C13 only asks to fix two code comments that say the outer worker is not profiled.
+<p class="cref">🟠 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4090#discussion_r4745548077">review comment C14 — vllm_nsight_plugin.py:185</a>
 <span style="color:var(--dim);font-size:12px">&nbsp;(in a pending review: the link works only for its author until it is published)</span></p></div>
 
 </div>
