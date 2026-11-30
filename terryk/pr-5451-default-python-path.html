@@ -182,7 +182,7 @@ use_python = (<span class="del">env PYTHON</span> <span class="add">selection ==
 
 <h2>What the review checked</h2>
 <p>The new unit tests fail if the default goes back to native, if the GOLDEN / PYTHON / NCCL order changes, or if <code>uses_real_reshard_op()</code> stops reading the setting. This was checked by breaking each one on CPU (43 tests pass, 1–27 fail per break). The one gap is in the GPU test <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/tests/functional/grpo_megatron_generation_nccl_reshard_refit.sh#L120-L126"><code>grpo_megatron_generation_nccl_reshard_refit.sh</code></a>. Its default run can now only take the Python path, but its log check still accepts native too. So it would still pass if the default went back to native by mistake.</p>
-<!--CREF-C1-->
+<p class="cref">🟡 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5451#discussion_r4735940622">review comment C1 — grpo_megatron_generation_nccl_reshard_refit.sh:77</a></p>
 
 <div class="hl"><b>So what.</b> After this PR, a refit with nothing set moves weights with the NeMo-RL Python code on every endpoint, and native is used only when you set <code>NRL_XFERDTENSOR_NCCL=1</code>. While the default is Python, no CI test runs the native path. So switching the default back later needs a native run first.</div>
 
