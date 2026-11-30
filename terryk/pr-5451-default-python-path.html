@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVIDIA-NeMo/RL #5451 — which path refit uses to move weights, before and after</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922}
+:root[data-theme="light"]{--bg:#ffffff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#d0d7de;--text:#1f2328;
+  --dim:#59636e;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 70px}
+h1{font-size:22px;margin:0 0 8px;line-height:1.3}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--surface2);padding:1.5px 5px;border-radius:5px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.sub{color:var(--dim);font-size:13.5px;margin:0 0 16px}
+#theme-toggle{position:fixed;top:14px;right:16px;z-index:200;background:var(--surface);
+  border:1px solid var(--border);color:var(--text);border-radius:20px;padding:6px 12px;
+  font:13px/1 ui-monospace,monospace;cursor:pointer}
+.status{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 16px 10px;margin:0 0 20px}
+.status dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0}
+.status dt{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding-top:2px}
+.status dd{margin:0;font-size:14px}
+.verdict{font-weight:700}
+.verdict.good{color:var(--green)}
+.bg{border-left:3px solid var(--accent);background:var(--surface);padding:10px 14px;margin:0 0 16px;border-radius:0 8px 8px 0;font-size:14px}
+.hl{border-left:3px solid var(--green);background:var(--surface);padding:12px 16px;margin:18px 0;border-radius:0 8px 8px 0}
+.tip{border-bottom:1px dotted var(--dim);cursor:help;position:relative;outline:none}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:1.7em;z-index:60;
+  width:max-content;max-width:min(340px,80vw);white-space:normal;background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:6px;padding:7px 10px;font:13px/1.45 -apple-system,sans-serif;
+  font-weight:400;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.cref{margin:6px 0 0;font-size:13px}
+.cref a{display:inline-block;padding:4px 10px;border:1px solid var(--border);border-radius:16px;background:var(--surface);font:12.5px ui-monospace,Menlo,monospace}
+.cref a:hover{background:var(--surface2);text-decoration:none}
+svg{max-width:100%;height:auto;display:block;margin:14px 0}
+svg .box{fill:var(--surface);stroke:var(--border);stroke-width:1.3}
+svg .t{fill:var(--text);font:13px -apple-system,sans-serif}
+svg .tb{fill:var(--text);font:bold 13px -apple-system,sans-serif}
+svg .m{fill:var(--text);font:12px ui-monospace,Menlo,monospace}
+svg .d{fill:var(--dim);font:11.5px -apple-system,sans-serif}
+svg .h{fill:var(--accent);font:bold 12.5px -apple-system,sans-serif}
+svg .nat{fill:var(--orange);fill-opacity:.25;stroke:var(--orange)}
+svg .py{fill:var(--green);fill-opacity:.22;stroke:var(--green)}
+svg .gold{fill:var(--dim);fill-opacity:.2;stroke:var(--dim)}
+svg .err{fill:var(--red);fill-opacity:.18;stroke:var(--red)}
+svg .chg{fill:none;stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4}
+svg .ln{stroke:var(--dim);stroke-width:1.4;fill:none}
+svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace,Menlo,monospace}
+.pc{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 4px}
+.pc .add{color:var(--green);font-weight:600}
+.pc .del{color:var(--red);text-decoration:line-through}
+.pc .cm{color:var(--dim)}
+.pc .who{color:var(--orange)}
+.pc a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.pclbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 0}
+.pcref{font-size:12.5px;color:var(--dim);margin:2px 0 10px}
+</style>
+<script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')
+  document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+</head>
+<body>
+<button id="theme-toggle" aria-label="Toggle light/dark theme">🌙 dark</button>
+<script>(function(){var r=document.documentElement,K='gh-pages-theme';
+  function lbl(){var b=document.getElementById('theme-toggle');if(b)b.textContent=r.getAttribute('data-theme')==='light'?'☀ light':'🌙 dark';}
+  function wire(){var b=document.getElementById('theme-toggle');if(!b)return;
+    b.onclick=function(){if(r.getAttribute('data-theme')==='light'){r.removeAttribute('data-theme');try{localStorage.setItem(K,'dark')}catch(e){}}
+      else{r.setAttribute('data-theme','light');try{localStorage.setItem(K,'light')}catch(e){}}lbl();};lbl();}
+  document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoaded',wire);})();</script>
+<div class="wrap">
+
+<h1>Which path refit uses to move weights between training and generation, before and after this PR</h1>
+<p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL/pull/5451">PR #5451</a> · follows <a href="https://github.com/NVIDIA-NeMo/RL/pull/5005">#5005</a> · permalinks pinned to head <code>cd1c430</code> (before = base <code>7382b8d</code>)</p>
+
+<div class="status">
+<dl>
+  <dt>Before</dt>
+  <dd>Every refit picked the native NCCL reshard whenever the <code>nccl-extensions</code> package was installed. It is a base dependency, so on Linux that meant every run.</dd>
+  <dt>This PR</dt>
+  <dd>Makes the NeMo-RL Python transfer the default. Native becomes opt-in with <code>NRL_XFERDTENSOR_NCCL=1</code>, until it is fully verified.</dd>
+  <dt>Status</dt>
+  <dd><span class="verdict good">Open PR, no bug found.</span> The review asks for one test check to be tightened (C1).</dd>
+</dl>
+</div>
+
+<div class="bg"><b>Background.</b> With <code>refit_transport: nccl_reshard</code>, training and generation run on different GPUs, and after each step every weight is copied from the training layout to the generation layout. That copy is <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/weight_sync/xferdtensor.py#L118"><code>xferdtensor()</code></a>. It has three ways to do it: <b>native</b> (<code>nccl.m2n.reshard</code> from <code>nccl-extensions</code>), <b>Python</b> (NeMo-RL's exact-transfer code), and <b>golden</b> (broadcast everything, for debugging). Both ends of the copy must pick the same way, or NCCL hangs. Dotted words have a short explanation: hover or tap them.</div>
+
+<p>The PR adds one setting, <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/weight_sync/xferdtensor.py#L38-L40"><code>_XFERDTENSOR_DEFAULT_SELECTION = "NEMO_RL_PYTHON"</code></a>, and one function, <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/weight_sync/xferdtensor.py#L78-L92"><code>_get_xferdtensor_selection()</code></a>. The function checks three env vars in a fixed order (GOLDEN, then PYTHON, then NCCL) and returns the first one set to a true value. If none is set, it returns the default. The <span class="tip" tabindex="0" data-tip="Native only handles meshes with at most 2 axes and at most 1 sharded axis. Anything else always takes the Python path, before and after this PR.">layout fallback</span> to Python is unchanged. The training side still tells the vLLM side which way it picked, and vLLM follows it.</p>
+
+<h2>Every setting, before and after</h2>
+
+<svg viewBox="0 0 940 560" role="img" aria-label="Table of env settings with the transfer path picked before and after the PR">
+  <text class="h" x="20" y="24">What is set on the driver (it reaches every worker)</text>
+  <text class="h" x="440" y="24">Before (base)</text>
+  <text class="h" x="680" y="24">After (this PR)</text>
+  <text class="d" x="20" y="44">Rows 1-5 assume nccl-extensions is installed and the layout is supported.</text>
+
+  <!-- row 1: changed -->
+  <text class="tb" x="20" y="78">1. nothing set</text>
+  <rect class="nat" x="430" y="58" width="220" height="28" rx="6"/><text class="m" x="444" y="77">native nccl.m2n</text>
+  <rect class="py" x="670" y="58" width="220" height="28" rx="6"/><text class="m" x="684" y="77">Python</text>
+  <rect class="chg" x="12" y="52" width="886" height="40" rx="8"/>
+  <text class="d" x="130" y="78" style="fill:var(--red)">← the change</text>
+
+  <text class="m" x="20" y="120">2. NRL_XFERDTENSOR_NCCL=1</text>
+  <rect class="nat" x="430" y="102" width="220" height="28" rx="6"/><text class="m" x="444" y="121">native (var not read)</text>
+  <rect class="nat" x="670" y="102" width="220" height="28" rx="6"/><text class="m" x="684" y="121">native</text>
+
+  <text class="m" x="20" y="162">3. NRL_XFERDTENSOR_PYTHON=1</text>
+  <rect class="py" x="430" y="144" width="220" height="28" rx="6"/><text class="m" x="444" y="163">Python</text>
+  <rect class="py" x="670" y="144" width="220" height="28" rx="6"/><text class="m" x="684" y="163">Python</text>
+
+  <text class="m" x="20" y="204">4. NRL_XFERDTENSOR_GOLDEN=1</text>
+  <rect class="gold" x="430" y="186" width="220" height="28" rx="6"/><text class="m" x="444" y="205">golden</text>
+  <rect class="gold" x="670" y="186" width="220" height="28" rx="6"/><text class="m" x="684" y="205">golden</text>
+
+  <text class="m" x="20" y="246">5. PYTHON=1 and NCCL=1</text>
+  <rect class="py" x="430" y="228" width="220" height="28" rx="6"/><text class="m" x="444" y="247">Python</text>
+  <rect class="py" x="670" y="228" width="220" height="28" rx="6"/><text class="m" x="684" y="247">Python (PYTHON wins)</text>
+
+  <text class="tb" x="20" y="288">6. package missing, or</text>
+  <text class="t" x="20" y="306">mesh &gt; 2 axes / &gt; 1 sharded axis</text>
+  <rect class="py" x="430" y="276" width="220" height="28" rx="6"/><text class="m" x="444" y="295">Python</text>
+  <rect class="py" x="670" y="276" width="220" height="28" rx="6"/><text class="m" x="684" y="295">Python</text>
+
+  <!-- legend -->
+  <rect class="nat" x="20" y="326" width="16" height="12" rx="3"/><text class="d" x="42" y="337">native nccl.m2n.reshard</text>
+  <rect class="py" x="200" y="326" width="16" height="12" rx="3"/><text class="d" x="222" y="337">NeMo-RL Python exact transfer</text>
+  <rect class="gold" x="420" y="326" width="16" height="12" rx="3"/><text class="d" x="442" y="337">golden (debug broadcast)</text>
+  <rect class="err" x="620" y="326" width="16" height="12" rx="3"/><text class="d" x="642" y="337">stops with an error</text>
+
+  <!-- endpoint agreement -->
+  <line class="ln" x1="12" y1="360" x2="928" y2="360"/>
+  <text class="h" x="20" y="386">How both ends agree (vLLM generation)</text>
+  <rect class="box" x="20" y="400" width="250" height="64" rx="8"/>
+  <text class="tb" x="32" y="422">Megatron training worker</text>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/models/policy/workers/megatron_policy_worker.py#L4486-L4488"><text x="32" y="444">uses_real_reshard_op()</text></a>
+  <text class="d" x="32" y="458">True only for native + installed</text>
+
+  <line class="ln" x1="270" y1="432" x2="350" y2="432"/><polygon points="350,427 360,432 350,437" style="fill:var(--dim)"/>
+  <text class="d" x="276" y="424">refit_info</text>
+
+  <rect class="box" x="362" y="400" width="250" height="64" rx="8"/>
+  <text class="tb" x="374" y="422">vLLM generation worker</text>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/models/generation/vllm/vllm_backend.py#L2447-L2449"><text x="374" y="444">follow_source_reshard_path()</text></a>
+  <text class="d" x="374" y="458">runs once, before the first refit</text>
+
+  <rect class="py" x="650" y="392" width="270" height="34" rx="6"/>
+  <text class="m" x="660" y="414">source Python → use Python</text>
+  <rect class="err" x="650" y="436" width="270" height="34" rx="6"/>
+  <text class="m" x="660" y="458">source native, NCCL≠1 → error</text>
+  <line class="ln" x1="612" y1="432" x2="648" y2="410"/>
+  <line class="ln" x1="612" y1="432" x2="648" y2="452"/>
+
+  <text class="d" x="20" y="500">If the two ends disagree, vLLM stops with an error instead of hanging, and the error now names NRL_XFERDTENSOR_NCCL=1.</text>
+  <text class="d" x="20" y="518">Megatron and TRT-LLM generation have no such check, but both ends read the same driver env, so they</text>
+  <text class="d" x="20" y="536">pick the same path. That was already true before this PR.</text>
+</svg>
+
+<p class="pclbl">How the path is picked, before</p>
+<pre class="pc"><span class="who"># every refit worker, each xferdtensor() call</span>
+use_golden = <a href="https://github.com/NVIDIA-NeMo/RL/blob/7382b8d70ab3e1ba99851a969d368a37ce9152e6/nemo_rl/weight_sync/xferdtensor.py#L74">env GOLDEN</a>
+use_python = (<a href="https://github.com/NVIDIA-NeMo/RL/blob/7382b8d70ab3e1ba99851a969d368a37ce9152e6/nemo_rl/weight_sync/xferdtensor.py#L84">env PYTHON</a>
+              or not installed or layout_unsupported)
+<span class="cm"># neither → native                        default whenever the package is installed</span></pre>
+
+<p class="pclbl">How the path is picked, after</p>
+<pre class="pc"><span class="who"># every refit worker, each xferdtensor() call</span>
+<span class="add">selection = <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/weight_sync/xferdtensor.py#L78-L92">first set of GOLDEN, PYTHON, NCCL</a></span>  <span class="cm"># this order decides ties</span>
+<span class="add">            else "NEMO_RL_PYTHON"</span>            <span class="cm"># the new default</span>
+use_golden = <span class="add">selection == GOLDEN</span>
+use_python = (<span class="del">env PYTHON</span> <span class="add">selection == PYTHON</span>
+              or not installed or layout_unsupported)
+<span class="cm"># neither → native                        only after NRL_XFERDTENSOR_NCCL=1</span></pre>
+<p class="pcref">Real code: <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/weight_sync/xferdtensor.py#L78-L92"><code>_get_xferdtensor_selection</code></a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/weight_sync/xferdtensor.py#L95-L97"><code>uses_real_reshard_op</code></a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/nemo_rl/weight_sync/xferdtensor.py#L127-L142"><code>xferdtensor</code></a>.</p>
+
+<h2>What the review checked</h2>
+<p>The new unit tests fail if the default goes back to native, if the GOLDEN / PYTHON / NCCL order changes, or if <code>uses_real_reshard_op()</code> stops reading the setting. This was checked by breaking each one on CPU (43 tests pass, 1–27 fail per break). The one gap is in the GPU test <a href="https://github.com/NVIDIA-NeMo/RL/blob/cd1c43018a85a7d8815a8c43e117cc5146654536/tests/functional/grpo_megatron_generation_nccl_reshard_refit.sh#L120-L126"><code>grpo_megatron_generation_nccl_reshard_refit.sh</code></a>. Its default run can now only take the Python path, but its log check still accepts native too. So it would still pass if the default went back to native by mistake.</p>
+<!--CREF-C1-->
+
+<div class="hl"><b>So what.</b> After this PR, a refit with nothing set moves weights with the NeMo-RL Python code on every endpoint, and native is used only when you set <code>NRL_XFERDTENSOR_NCCL=1</code>. While the default is Python, no CI test runs the native path. So switching the default back later needs a native run first.</div>
+
+</div>
+</body>
+</html>
