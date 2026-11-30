@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where media runs under Dynamo</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922;--purple:#bc8cff}
+:root[data-theme="light"]{--bg:#ffffff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#d0d7de;--text:#1f2328;
+  --dim:#59636e;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700;--purple:#8250df}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 16px 70px}
+h1{font-size:22px;margin:0 0 8px;line-height:1.3}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+code{background:var(--surface2);padding:1.5px 5px;border-radius:5px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.sub{color:var(--dim);font-size:13.5px;margin:0 0 14px}
+#theme-toggle{position:fixed;top:14px;right:16px;z-index:200;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:20px;padding:6px 12px;font:13px/1 ui-monospace,Menlo,monospace;cursor:pointer}
+.status{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 16px 10px;margin:0 0 18px}
+.status dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0}
+.status dt{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding-top:2px}
+.status dd{margin:0;font-size:14px}
+.verdict{font-weight:700}.verdict.good{color:var(--green)}.verdict.open{color:var(--orange)}
+.bg{border-left:3px solid var(--accent);background:var(--surface);padding:10px 14px;margin:0 0 16px;border-radius:0 8px 8px 0;font-size:14px}
+.hl{border-left:3px solid var(--green);background:var(--surface);padding:12px 16px;margin:18px 0;border-radius:0 8px 8px 0}
+.tip{border-bottom:1px dotted var(--dim);cursor:help;position:relative;outline:none}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:1.7em;z-index:60;width:max-content;max-width:min(340px,80vw);white-space:normal;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font:13px/1.45 -apple-system,sans-serif;font-weight:400;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+th,td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--surface)}
+td.q{font-weight:600;width:24%}
+svg{max-width:100%;height:auto;display:block;margin:14px 0}
+svg .proc{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 4}
+svg .proc2{fill:none;stroke:var(--purple);stroke-width:1.5;stroke-dasharray:6 4}
+svg .box{fill:var(--surface);stroke:var(--border);stroke-width:1.3}
+svg .boxg{fill:var(--surface);stroke:var(--green);stroke-width:2}
+svg .boxo{fill:var(--surface);stroke:var(--orange);stroke-width:2}
+svg .boxr{fill:var(--surface);stroke:var(--red);stroke-width:2}
+svg .t{fill:var(--text);font:bold 12.5px -apple-system,sans-serif}
+svg .n{fill:var(--dim);font:11.5px -apple-system,sans-serif}
+svg .d{fill:var(--text);font:10.5px ui-monospace,Menlo,monospace}
+svg .h{fill:var(--text);font:bold 15px -apple-system,sans-serif}
+svg .pl{fill:var(--accent);font:bold 11px -apple-system,sans-serif}
+svg .pp{fill:var(--purple);font:bold 11px -apple-system,sans-serif}
+svg .g{fill:var(--green);font:bold 11px -apple-system,sans-serif}
+svg .o{fill:var(--orange);font:bold 11px -apple-system,sans-serif}
+svg .r{fill:var(--red);font:bold 11px -apple-system,sans-serif}
+svg .arr{stroke:var(--dim);stroke-width:1.5;fill:none;marker-end:url(#ah)}
+svg .arrg{stroke:var(--green);stroke-width:2;fill:none;marker-end:url(#ahg)}
+svg .arrr{stroke:var(--red);stroke-width:2;fill:none;stroke-dasharray:5 3;marker-end:url(#ahr)}
+svg .ahf{fill:var(--dim)}svg .ahg{fill:var(--green)}svg .ahr{fill:var(--red)}
+svg a text{text-decoration:underline;fill:var(--accent)}
+svg .leg{fill:var(--dim);font:11px -apple-system,sans-serif}
+.pc{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 4px}
+.pc .add{color:var(--green);font-weight:600}.pc .del{color:var(--red);text-decoration:line-through}
+.pc .cm{color:var(--dim)}.pc .who{color:var(--orange)}
+.pc a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.pclbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 0}
+.pcref{font-size:12.5px;color:var(--dim);margin:2px 0 10px}
+.cref{margin:6px 0 0;font-size:13px}
+.cref a{display:inline-block;padding:4px 10px;border:1px solid var(--border);border-radius:16px;background:var(--surface);font:12.5px ui-monospace,Menlo,monospace}
+.ok{color:var(--green);font-weight:700}.warn{color:var(--orange);font-weight:700}.bad{color:var(--red);font-weight:700}
+</style>
+<script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+</head>
+<body>
+<button id="theme-toggle" aria-label="Toggle light/dark theme">🌙 dark</button>
+<script>(function(){var r=document.documentElement,K='gh-pages-theme';
+function lbl(){var b=document.getElementById('theme-toggle');if(b)b.textContent=r.getAttribute('data-theme')==='light'?'☀ light':'🌙 dark';}
+function wire(){var b=document.getElementById('theme-toggle');if(!b)return;b.onclick=function(){if(r.getAttribute('data-theme')==='light'){r.removeAttribute('data-theme');try{localStorage.setItem(K,'dark')}catch(e){}}else{r.setAttribute('data-theme','light');try{localStorage.setItem(K,'light')}catch(e){}}lbl();};lbl();}
+document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoaded',wire);})();</script>
+<div class="wrap">
+
+<h1>Where a media call's images are processed under Dynamo, before and after #5453 — and whether KV routing still works</h1>
+<p class="sub">Explains <a href="https://github.com/NVIDIA-NeMo/RL/pull/5453">#5453</a> (fix(dynamo): process a call's media on the engine, not in the frontend render). Links pinned to head <code>8815932</code>; removed code to base <code>bcb7c90</code>; vLLM <code>0.33.0</code>; Dynamo <code>1.8.0.dev20261117</code> (Python files match commit <code>fffd452</code>).</p>
+
+<div class="status"><dl>
+<dt>Before</dt><dd>A render worker in the Dynamo frontend processed every image, then pickled the pixels to the engine. <code>pickle</code> wrote the shared pixel batch once per image, so a 64-frame video call went over the request size limit and got HTTP 400.</dd>
+<dt>This PR</dt><dd>The frontend still processes the images, but only to learn the token layout. It forwards the chat request instead of pixels. The engine processes the images a second time and fails the call (HTTP 500) if its token IDs differ from the frontend's.</dd>
+<dt>Status</dt><dd><span class="verdict good">The HTTP 400 is fixed by this PR.</span> <span class="verdict open">The trade-off stays open:</span> images are processed twice, and KV routing still cannot tell images apart (it never could). The team review found no blocking bug.</dd>
+</dl></div>
+
+<div class="bg"><b>Background.</b> Under Dynamo, NeMo-Gym's chat call first reaches a <span class="tip" tabindex="0" data-tip="Dynamo's HTTP server. NeMo RL replaces its Rust preprocessor with its own chat engine (chat_engine.py), so the call is rendered by the same code as the native server.">Dynamo frontend</span>. The frontend hands the call to a <span class="tip" tabindex="0" data-tip="A separate CPU process in the frontend's pool (render_pool.py). It runs vLLM's chat renderer: the chat template, tokenization and the image processor.">render worker</span>, then <span class="tip" tabindex="0" data-tip="Replace the re-rendered history with the exact tokens the model produced last turn (read from TQ, or echoed back by Gym), so training stays on-policy. Details in the table below.">splices</span> the prompt and asks the <span class="tip" tabindex="0" data-tip="Dynamo's router. It hashes the request's token IDs in blocks and picks the engine that already has the most of those blocks in its KV cache.">KV router</span> which engine should run it. The engine is a vLLM worker on a GPU node; only it runs the vision encoder. Dotted words have a short explanation: hover or tap them.</div>
+
+<!--FIGURE-->
+<svg viewBox="0 0 1000 780" role="img" aria-label="Before and after: what runs in the frontend and on the engine for a call with two images">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahf" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahg" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahr" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs>
+<text class="h" x="20" y="22">Before (base bcb7c90)</text>
+<text class="h" x="520" y="22">After (#5453 head 8815932)</text>
+<rect class="box" x="20" y="36" width="460" height="46" rx="6"/>
+<text class="t" x="32" y="54">NeMo-Gym chat call (turn 2)</text>
+<text class="d" x="32" y="72">turn 1 [image A], reply, turn 2 [image B]  (base64)</text>
+<path class="arr" d="M250,82 L250,100"/>
+<rect class="proc" x="12" y="104" width="476" height="330" rx="8"/>
+<text class="pl" x="22" y="120">Dynamo frontend process (CPU node)</text>
+<rect class="proc2" x="24" y="128" width="452" height="150" rx="6"/>
+<text class="pp" x="34" y="143">render worker process (one of a pool)</text>
+<rect class="box" x="36" y="150" width="428" height="40" rx="5"/>
+<text class="t" x="46" y="166">① chat template + tokenize</text>
+<text class="d" x="46" y="182">[…, &lt;|vision_start|&gt;, &lt;|image_pad|&gt;, …] (one pad per image)</text>
+<rect class="boxo" x="36" y="196" width="428" height="76" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/chat_server.py#L244"><text class="t" x="46" y="212">② image processor: fetch, decode, resize, expand</text></a>
+<text class="d" x="46" y="229">pixels A [16 patches, 1176], B [32 patches, 1176]</text>
+<text class="d" x="46" y="245">one pad → 4 tokens (A), 8 tokens (B)</text>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/dynamo/vllm/render_pool.py#L267"><text class="r" x="46" y="263">pixels pickled for the engine</text></a>
+<path class="arr" d="M250,278 L250,292"/>
+<rect class="box" x="24" y="294" width="452" height="56" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/prompt_and_capture.py#L388"><text class="t" x="36" y="312">③ splice (chat engine, prepare_prompt)</text></a>
+<text class="d" x="36" y="330">model's turn-1 tokens (A: 4) + template tail (B: 8)</text>
+<text class="d" x="36" y="344">→ final token_ids, image ranges known</text>
+<path class="arr" d="M250,350 L250,362"/>
+<rect class="box" x="24" y="364" width="452" height="60" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L421"><text class="t" x="36" y="382">④ KV router picks an engine</text></a>
+<text class="d" x="36" y="400">hashes token_ids in blocks</text>
+<text class="r" x="36" y="416">no image identity (same before and after)</text>
+<path class="arrr" d="M40,434 L40,492"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L411"><text class="r" x="56" y="456">token_ids + pickled pixels: one batch copy per image</text></a>
+<text class="r" x="56" y="474">64-frame call over the size limit → HTTP 400</text>
+<rect class="proc" x="12" y="496" width="476" height="214" rx="8"/>
+<text class="pl" x="22" y="512">engine process (vLLM worker, Ray actor, GPU) × N</text>
+<rect class="box" x="24" y="520" width="452" height="92" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/dynamo/vllm/adapter.py#L362"><text class="t" x="36" y="538">⑤ adapter: unpickle the pixels</text></a>
+<text class="d" x="36" y="556">engine_prompt = pixels + template ids</text>
+<text class="d" x="36" y="572">no image processing on the engine</text>
+<rect class="box" x="24" y="620" width="452" height="80" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/prompt_and_capture.py#L515-L525"><text class="t" x="36" y="638">⑥ start_capture, then generate</text></a>
+<text class="d" x="36" y="656">move image ranges to the spliced positions</text>
+<text class="d" x="36" y="672">vision encoder (GPU) → model → reply</text>
+<text class="n" x="36" y="690">same in both</text>
+<rect class="box" x="520" y="36" width="460" height="46" rx="6"/>
+<text class="t" x="532" y="54">NeMo-Gym chat call (turn 2)</text>
+<text class="d" x="532" y="72">turn 1 [image A], reply, turn 2 [image B]  (base64)</text>
+<path class="arr" d="M750,82 L750,100"/>
+<rect class="proc" x="512" y="104" width="476" height="330" rx="8"/>
+<text class="pl" x="522" y="120">Dynamo frontend process (CPU node)</text>
+<rect class="proc2" x="524" y="128" width="452" height="150" rx="6"/>
+<text class="pp" x="534" y="143">render worker process (one of a pool)</text>
+<rect class="box" x="536" y="150" width="428" height="40" rx="5"/>
+<text class="t" x="546" y="166">① chat template + tokenize</text>
+<text class="d" x="546" y="182">[…, &lt;|vision_start|&gt;, &lt;|image_pad|&gt;, …] (one pad per image)</text>
+<rect class="boxo" x="536" y="196" width="428" height="76" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/chat_server.py#L244"><text class="t" x="546" y="212">② image processor: fetch, decode, resize, expand</text></a>
+<text class="d" x="546" y="229">pixels A [16 patches, 1176], B [32 patches, 1176]</text>
+<text class="d" x="546" y="245">one pad → 4 tokens (A), 8 tokens (B)</text>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/render_pool.py#L259"><text class="o" x="546" y="263">pixels thrown away; keeps ids + has_media</text></a>
+<path class="arr" d="M750,278 L750,292"/>
+<rect class="box" x="524" y="294" width="452" height="56" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/prompt_and_capture.py#L388"><text class="t" x="536" y="312">③ splice (chat engine, prepare_prompt)</text></a>
+<text class="d" x="536" y="330">model's turn-1 tokens (A: 4) + template tail (B: 8)</text>
+<text class="d" x="536" y="344">→ final token_ids, image ranges known</text>
+<path class="arr" d="M750,350 L750,362"/>
+<rect class="box" x="524" y="364" width="452" height="60" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L421"><text class="t" x="536" y="382">④ KV router picks an engine</text></a>
+<text class="d" x="536" y="400">hashes token_ids in blocks</text>
+<text class="r" x="536" y="416">no image identity (same before and after)</text>
+<path class="arrg" d="M540,434 L540,492"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L408-L411"><text class="g" x="556" y="456">token_ids + the chat request (base64 images)</text></a>
+<text class="g" x="556" y="474">+ the frontend's template ids, no pixels</text>
+<rect class="proc" x="512" y="496" width="476" height="214" rx="8"/>
+<text class="pl" x="522" y="512">engine process (vLLM worker, Ray actor, GPU) × N</text>
+<rect class="boxo" x="524" y="520" width="452" height="92" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L361-L400"><text class="t" x="536" y="538">⑤ adapter _render_media: ① + ② again</text></a>
+<text class="d" x="536" y="556">pixels A [16, 1176], B [32, 1176], made here</text>
+<text class="d" x="536" y="572">no history render (prefix cleared)</text>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L392-L399"><text class="o" x="536" y="594">ids == frontend's template ids? else HTTP 500</text></a>
+<rect class="box" x="524" y="620" width="452" height="80" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/prompt_and_capture.py#L515-L525"><text class="t" x="536" y="638">⑥ start_capture, then generate</text></a>
+<text class="d" x="536" y="656">move image ranges to the spliced positions</text>
+<text class="d" x="536" y="672">vision encoder (GPU) → model → reply</text>
+<text class="n" x="536" y="690">same in both</text>
+<!-- legend -->
+<rect class="boxo" x="20" y="722" width="14" height="12"/><text class="leg" x="40" y="732">image processor runs (fetch, decode, resize, normalize, expand placeholders)</text>
+<rect class="boxg" x="480" y="722" width="14" height="12"/><text class="leg" x="500" y="732">fixed by this PR</text>
+<rect class="boxr" x="610" y="722" width="14" height="12"/><text class="leg" x="630" y="732">problem</text>
+<rect class="proc" x="700" y="722" width="14" height="12"/><text class="leg" x="720" y="732">OS process (dashed)</text>
+<text class="leg" x="20" y="752">Example: turn 2 of a Qwen2.5-VL call. Image A 56×56 px (turn 1) → 4 image tokens; image B 56×112 px (turn 2) → 8 image tokens.</text>
+<text class="leg" x="20" y="770">Pixel shapes are [patches, numbers per patch]; 1176 = 3 colors × 2 frames × 14 × 14 pixels. 4 = 16 patches ÷ (2×2 merge); 8 = 32 ÷ 4.</text>
+</svg>
+
+<h2>Your questions, answered from the code</h2>
+<div class="scroll"><table>
+<tr><td class="q">Does this PR move image processing into the backend (the vLLM Dynamo adapter)?</td><td><b>No — it does it in both places.</b> The frontend's render worker still runs vLLM's full chat render, image processor included (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/chat_server.py#L244">chat_server.py L244</a>). It now keeps only the token IDs and a <code>has_media</code> flag (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/render_pool.py#L259">render_pool.py L259</a>), and throws the pixels away. The adapter then runs the same render again over the engine's own vLLM renderer (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L361-L400"><code>_render_media</code></a>). Your assumption holds for the <i>token layout</i>: routing and splicing need it before an engine is picked, so the frontend must still render. The <i>pixels</i> now come from the engine.</td></tr>
+<tr><td class="q">What does "splicing" mean here?</td><td>Gym's chat API sends text, and the template can re-tokenize the model's earlier reply differently from what the model produced. That would make training off-policy. So <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/openai_server_utils.py#L74"><code>splice_prefix_tokens</code></a> keeps the model's own tokens: it renders the history up to the last assistant turn, counts its end-of-turn tokens (N), cuts the full render after its Nth end-of-turn token (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/openai_server_utils.py#L170">L170</a>), and builds <i>final = model's exact earlier tokens + the template's tokens after the cut</i>. Then <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/utils.py#L270"><code>remap_multimodal_placeholders</code></a> moves each image's token range to its new position. In the example: turn 1's 4 image tokens sit inside the model's own prefix, turn 2's 8 image tokens come from the template tail.</td></tr>
+<tr><td class="q">Can the frontend do chat templating and splicing without the full processor?</td><td><b>Templating, yes; splicing, not with vLLM as it is.</b> The chat template emits one placeholder per image (one <code>&lt;|image_pad|&gt;</code>). The processor then expands it to the real count (4 and 8 above). The splice and the router need the <i>expanded</i> IDs: the template tail goes to the engine as-is, and the final length decides <code>max_tokens</code>. So the frontend needs each image's token count, but not its pixels. We found no count-only path in vLLM 0.33's chat render: when an image is present, the render always fetches, decodes and runs the HF processor (<a href="https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/renderers/base.py#L944-L985">base.py L944–985</a>), and the count is read from that output.</td></tr>
+<tr><td class="q">Does knowing how many image tokens are needed require running the processor first?</td><td><b>In vLLM's real path, yes.</b> Qwen2-VL reads the count from the processor's output: <code>image_grid_thw.prod() // merge_size²</code> (<a href="https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/model_executor/models/qwen2_vl.py#L1236-L1260">qwen2_vl.py L1236–1260</a>). In principle Qwen only needs the image size: the same file has a size-only <a href="https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/model_executor/models/qwen2_vl.py#L1042-L1057"><code>get_num_image_tokens(width, height)</code></a>, but vLLM uses it for profiling, not for prompts. Nemotron VL/Omni with dynamic resolution splits one token budget (context length minus text length) across <i>all</i> images of the call (<a href="https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/transformers_utils/processors/nano_nemotron_vl.py#L465-L552">nano_nemotron_vl.py L465–552</a>), so one image's count depends on the others. Video counts depend on how many frames the loader samples.</td></tr>
+<tr><td class="q">What is repeated, and why?</td><td>See the table below. The engine repeats the whole render because the pixels, not the layout, were what broke the wire. It clears <code>required_prefix_token_ids</code> (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L374">L374</a>), so it skips the history render and reuses the frontend's splice cut points.</td></tr>
+<tr><td class="q">Which routing inputs exist before an engine is picked? Is KV routing still correct?</td><td>The router gets only <code>token_ids</code>, the spliced and placeholder-expanded list (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L419-L431">chat_engine.py L419–431</a>; the same at <a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L419-L434">base</a>). So it has exact token positions but <b>no image identity</b>, before and after this PR. The old pickled pixels sat in <code>extra_args</code>, which the router ignores. Two calls with different images but the same layout look identical to the router, so it can send a call to an engine whose cached blocks do not really match. That costs cache hits, <b>never correctness</b>: vLLM adds each image's hash to the KV block hash (<a href="https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/v1/core/kv_cache_utils.py#L522-L570">kv_cache_utils.py L522–570</a>), so different images never share KV. Dynamo's own vLLM frontend does better: it replaces image positions with a value derived from the image hash before routing (<a href="https://github.com/ai-dynamo/dynamo/blob/fffd45283d5d3563c8446f6659bf8c60ed81fe93/components/src/dynamo/frontend/vllm_processor.py#L811-L856">vllm_processor.py L811–856</a>).</td></tr>
+<tr><td class="q">How are the two token counts kept the same?</td><td>The same class (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/chat_server.py#L439"><code>FrontendRenderer</code></a>), built from one settings function (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/chat_server.py#L713"><code>serving_chat_settings</code></a>), the engine's own published engine args, the same video loader, and the exact request body the frontend rendered. Then an exact list compare (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L392-L399">adapter.py L392–399</a>) fails the call with HTTP 500 before anything runs. The one known way to break it: vLLM's processor cache (on by default, 4 GiB). On a cache hit vLLM reuses the stored token count (<a href="https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/multimodal/cache/base.py#L394-L431">cache/base.py L394–431</a>), and every render worker and engine has its own cache. For Qwen the stored count equals a fresh one; for dynamic-resolution Nemotron it may not. The shipped VLM recipes set <code>mm_processor_cache_gb: 0</code>.</td></tr>
+</table></div>
+
+<p class="pclbl">Image processor runs per media call</p>
+<div class="scroll"><table>
+<tr><th>Path</th><th>Frontend render worker</th><th>Engine</th><th>Total</th></tr>
+<tr><td>Before, first turn (no splice)</td><td>1</td><td>0 (unpickles pixels)</td><td>1</td></tr>
+<tr><td>Before, later turn (splice)</td><td>2 (full render + <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/chat_server.py#L283-L306">history render</a>)</td><td>0</td><td>2</td></tr>
+<tr><td>After, first turn</td><td>1 (pixels thrown away)</td><td>1</td><td class="warn">2</td></tr>
+<tr><td>After, later turn</td><td>2</td><td>1</td><td class="warn">3</td></tr>
+<tr><td>Native server (no Dynamo)</td><td>—</td><td>1, or 2 with a splice</td><td>1–2</td></tr>
+</table></div>
+<p class="pcref">Each run repeats: fetch and decode every image (and video frames) in the call, the HF processor's resize and normalize, placeholder expansion, chat template and tokenization. The history render's output is read only to count end-of-turn tokens (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/openai_server_utils.py#L170">L170</a>), so its image work was already wasted before this PR. The vision encoder (GPU) runs once, on the engine, in every row.</p>
+
+<h2>The engine side, as pseudocode</h2>
+<p class="pclbl">Frontend, before</p>
+<pre class="pc"><span class="who"># Dynamo frontend event loop, one task per call</span>
+rendered = await pool.<a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L388">render</a>(body)                             <span class="cm"># in a render worker process</span>
+  # worker: <a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/vllm/chat_server.py#L451">render_for_frontend</a>(chat)                          <span class="cm"># template + tokenize + image processor</span>
+  # worker: multimodal = <a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/dynamo/vllm/render_pool.py#L267">pickle.dumps</a>(engine_prompt - ids)     <span class="cm"># pixels</span>
+plan = await <a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/vllm/prompt_and_capture.py#L352">prepare_prompt</a>(rendered)                          <span class="cm"># TQ prefix + splice</span>
+media = {b64(rendered.multimodal), template_ids}
+await router.<a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L423">generate</a>(token_ids=plan.ids, extra_args={media})  <span class="cm"># router hashes token_ids</span></pre>
+<p class="pclbl">Frontend, after</p>
+<pre class="pc"><span class="who"># Dynamo frontend event loop, one task per call</span>
+rendered = await pool.<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L387">render</a>(body)                             <span class="cm"># in a render worker process</span>
+  # worker: <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/chat_server.py#L465">render_for_frontend</a>(chat)                          <span class="cm"># unchanged: still runs the image processor</span>
+<span class="del">  # worker: multimodal = pickle.dumps(engine_prompt - ids)</span>
+<span class="add">  # worker: <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/render_pool.py#L259">has_media</a> = bool(engine_prompt.mm_kwargs)</span>          <span class="cm"># pixels dropped here</span>
+plan = await <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/prompt_and_capture.py#L352">prepare_prompt</a>(rendered)                          <span class="cm"># unchanged</span>
+<span class="del">media = {b64(rendered.multimodal), template_ids}</span>
+<span class="add">media = {<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L408-L411">body</a>, template_ids}</span>                                   <span class="cm"># the request, not pixels</span>
+await router.<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L432">generate</a>(token_ids=plan.ids, extra_args={media})  <span class="cm"># router still hashes token_ids only</span></pre>
+<p class="pclbl">Engine, before</p>
+<pre class="pc"><span class="who"># engine process, serving event loop (adapter)</span>
+if media:
+    engine_prompt = <a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/dynamo/vllm/adapter.py#L362">unpickle</a>(media.inputs) + template_ids
+await <a href="https://github.com/NVIDIA-NeMo/RL/blob/bcb7c90e871ce520988ca31662a28b3f1932b757/nemo_rl/models/generation/vllm/prompt_and_capture.py#L414">start_capture</a>(engine_prompt, plan)  <span class="cm"># move image ranges to the splice</span>
+await generate(engine_prompt)             <span class="cm"># vision encoder on GPU</span></pre>
+<p class="pclbl">Engine, after</p>
+<pre class="pc"><span class="who"># engine process, serving event loop (adapter)</span>
+if media:
+<span class="del">    engine_prompt = unpickle(media.inputs) + template_ids</span>
+<span class="add">    engine_prompt = await <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L425">_render_media</a>(media)</span>
+<span class="add">    if client_left: return None</span>                   <span class="cm"># no vLLM request to cancel yet</span>
+await <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L435">start_capture</a>(engine_prompt, plan)          <span class="cm"># unchanged</span>
+await <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L439">generate</a>(engine_prompt)                     <span class="cm"># unchanged</span>
+
+<span class="add">async def <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L361">_render_media</a>(media):</span>                   <span class="cm"># new</span>
+<span class="add">    request = ChatRequest(media.body)</span>
+<span class="add">    request.<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L374">required_prefix_token_ids</a> = None</span>      <span class="cm"># skip the history render</span>
+<span class="add">    prompt = await renderer.<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L376">render_chat</a>(request)</span>  <span class="cm"># ② on vLLM's one media thread</span>
+<span class="add">    if prompt.ids <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L392">!=</a> media.template_ids:</span>
+<span class="add">        raise RuntimeError(...)</span>                   <span class="cm"># → HTTP 500 at the frontend</span>
+<span class="add">    return prompt</span></pre>
+<p class="pcref">Real code: <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/chat_engine.py#L338">ChatEngine._serve</a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/render_pool.py#L220">RenderPool.render</a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/chat_server.py#L455">FrontendRenderer.render_for_frontend</a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L402">DynamoVllmAdapter._serve_gym_call</a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/dynamo/vllm/adapter.py#L361">_render_media</a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/nemo_rl/models/generation/vllm/prompt_and_capture.py#L414">start_capture</a>.</p>
+
+<h2>Is this a good design?</h2>
+<p><b>Yes for this PR — a reasonable fix, not the end state.</b> It takes pixels off the wire, keeps the frontend's splice and routing exactly as they were, and turns any disagreement between the two renders into a loud HTTP 500 instead of image tokens that point at the wrong place. The alternatives cost more:</p>
+<div class="scroll"><table>
+<tr><th>Option</th><th>Wire per 64-frame call</th><th>Extra work</th><th>Risk</th></tr>
+<tr><td><b>This PR:</b> send the request, render again on the engine</td><td>The request body (49 MiB in the author's 64-image test)</td><td>+1 processor run on the engine (0.13–0.5 s CPU per call, on vLLM's single media thread per engine, <a href="https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/renderers/base.py#L147-L150">base.py L147–150</a>; the native server pays the same)</td><td>Two renders must agree; guarded by the check</td></tr>
+<tr><td>Old design, pickling fixed (one tensor per image)</td><td>~300 MiB float32 (~150 MiB bf16)</td><td>Serialize and unpickle ~300 MiB</td><td>None, but 3–6× the bytes; shared memory can't help across nodes</td></tr>
+<tr><td>Frontend counts tokens from image sizes only</td><td>Request body</td><td>Saves the frontend's pixel work</td><td>Per-model counting code; still needs the check</td></tr>
+<tr><td>Engine does everything; route on text only</td><td>Request body</td><td>No frontend render</td><td>Worse routing; splice moves to the engine</td></tr>
+</table></div>
+<p><b>Limits of the evidence.</b> CI proves the two renders agree for one 56×56 image in the new turn, with the cache off (<a href="https://github.com/NVIDIA-NeMo/RL/blob/88159326454d9d524c14cbd1e05b695b36102f0f/tests/unit/models/generation/test_gym_chat_path.py#L871-L876"><code>image_after_echoed_turn</code></a>). An image in the spliced history, several images, video, Nemotron, the cache on, and a live Dynamo run after the review-fix commit <code>663fdb6</code> are not covered by a test or a linked run. No throughput number compares before and after. Nothing here was run on a GPU; it comes from reading the code at the pinned versions.</p>
+
+<div class="hl"><b>So what.</b> Your mental model was right about the <i>layout</i>: the frontend must know every image's token count before it can splice and route, and today that means running the full image processor there. What moved to the engine is only the <i>pixels</i>, at the cost of a second processor run. KV routing is no worse than before, and was never image-aware. Two follow-ups would make the frontend's render pay for itself: send the image hashes it already computes to the router, and stop the history render from processing images it only needs to count turns in.</div>
+
+</div>
+</body>
+</html>
