@@ -119,8 +119,9 @@ document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoad
 <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4537-where-sharing-lives.html">where sharing should live</a>
 <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4537-what-rl-imports.html">what RL imports</a>
 <span class="here">who calls what</span>
-<a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4537-row-order.html">row order fix</a></nav>
-<p class="chainnote">Six pages on this PR — this one: which process and class does each step, and what crosses between them.</p>
+<a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4537-row-order.html">row order fix</a>
+<a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4537-old-vs-new-design.html">old vs new design</a></nav>
+<p class="chainnote">Seven pages on this PR — this one: which process and class does each step, and what crosses between them.</p>
 
 <div class="bg"><b>Background.</b> In single-controller GRPO, Gym runs the agent and records each model call. The <span class="tip" tabindex="0" data-tip="A Ray actor that joins the selected calls into whole training rows and writes them to TQ.">rollout reassembler</span> joins the calls into training rows and writes them to <span class="tip" tabindex="0" data-tip="TransferQueue: the data plane. Rows are written once, then each worker fetches only its own rows by key.">TQ</span>. The driver splits the batch across <span class="tip" tabindex="0" data-tip="Data-parallel ranks: copies of the model that each process a slice of the batch.">data-parallel ranks</span>, and each Megatron worker fetches its rows and runs the model. Dotted words have a short explanation: hover or tap them.</div>
 
