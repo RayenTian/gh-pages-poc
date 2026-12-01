@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gym bump: old snapshots and the pin</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922}
+:root[data-theme="light"]{--bg:#ffffff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#d0d7de;--text:#1f2328;
+  --dim:#59636e;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);margin:0;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:25px;line-height:1.3;margin:0 0 6px}
+h2{font-size:19px;margin:30px 0 8px;border-bottom:1px solid var(--border);padding-bottom:4px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface2);padding:1px 5px;border-radius:4px}
+p.sub{color:var(--dim);font-size:13px;margin:0 0 14px}
+.stack{font-size:13px;margin:0 0 12px;color:var(--dim)}
+.stack b{color:var(--text)}
+.stack .me{background:var(--accent);color:var(--bg);padding:2px 8px;border-radius:12px;font-weight:600}
+.status{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 16px 10px;margin:0 0 20px}
+.status dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0}
+.status dt{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding-top:2px}
+.status dd{margin:0;font-size:14px}
+.verdict{font-weight:700}.verdict.good{color:var(--green)}.verdict.open{color:var(--red)}
+.bg{border-left:4px solid var(--dim);background:var(--surface);padding:8px 14px;margin:0 0 16px;font-size:14px}
+.tip{border-bottom:1px dotted var(--dim);cursor:help;position:relative;outline:none}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:1.7em;z-index:60;
+  width:max-content;max-width:min(340px,80vw);white-space:normal;background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:6px;padding:7px 10px;font:13px/1.45 -apple-system,sans-serif;
+  font-weight:400;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+figure{margin:14px 0;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;overflow-x:auto}
+svg{display:block;width:100%;height:auto;min-width:620px}
+svg text{font:13px -apple-system,Helvetica,Arial,sans-serif;fill:var(--text)}
+svg .mono{font:12px ui-monospace,Menlo,monospace}
+svg .dim{fill:var(--dim)} svg .red{fill:var(--red)} svg .grn{fill:var(--green)} svg .acc{fill:var(--accent)} svg .org{fill:var(--orange)}
+svg .b{font-weight:700}
+svg a text{text-decoration:underline}
+svg .box{fill:var(--surface2);stroke:var(--border)}
+svg .boxr{fill:var(--surface2);stroke:var(--red);stroke-width:2}
+svg .boxg{fill:var(--surface2);stroke:var(--green);stroke-width:2}
+svg .ln{stroke:var(--dim);stroke-width:1.5;fill:none}
+svg .lnr{stroke:var(--red);stroke-width:2;fill:none}
+svg .lng{stroke:var(--green);stroke-width:2;fill:none}
+svg .lna{stroke:var(--accent);stroke-width:3;fill:none}
+svg .lno{stroke:var(--orange);stroke-width:3;fill:none}
+svg .tokg{fill:var(--green)} svg .tokp{fill:var(--dim)} svg .tokx{fill:var(--red)}
+figcaption{font-size:12.5px;color:var(--dim);margin-top:6px}
+.pc{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 4px}
+.pc .add{color:var(--green);font-weight:600}.pc .del{color:var(--red);text-decoration:line-through}
+.pc .cm{color:var(--dim)}.pc .who{color:var(--orange)}
+.pc a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.pclbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 0}
+.pcref{font-size:12.5px;color:var(--dim);margin:2px 0 10px}
+.where{border-left:4px solid var(--accent);background:var(--surface);padding:6px 12px;margin:6px 0 10px}
+.warn{border:1px solid var(--red);border-radius:10px;background:var(--surface);padding:10px 16px;margin:24px 0 0}
+.cref{margin:6px 0 0;font-size:13px}
+.cref a{display:inline-block;padding:4px 10px;border:1px solid var(--border);border-radius:16px;background:var(--surface);font:12.5px ui-monospace,Menlo,monospace}
+.cref a:hover{background:var(--surface2);text-decoration:none}
+ol.asks li{margin:0 0 8px}
+#theme-toggle{position:fixed;top:14px;right:16px;z-index:200;background:var(--surface);
+  border:1px solid var(--border);color:var(--text);border-radius:20px;padding:6px 12px;font:13px/1 ui-monospace,monospace;cursor:pointer}
+</style>
+<script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')
+  document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+</head>
+<body>
+<button id="theme-toggle" aria-label="Toggle light/dark theme">🌙 dark</button>
+<script>(function(){var r=document.documentElement,K='gh-pages-theme';
+  function lbl(){var b=document.getElementById('theme-toggle');if(b)b.textContent=r.getAttribute('data-theme')==='light'?'☀ light':'🌙 dark';}
+  function wire(){var b=document.getElementById('theme-toggle');if(!b)return;
+    b.onclick=function(){if(r.getAttribute('data-theme')==='light'){r.removeAttribute('data-theme');try{localStorage.setItem(K,'dark')}catch(e){}}
+      else{r.setAttribute('data-theme','light');try{localStorage.setItem(K,'light')}catch(e){}}lbl();};lbl();}
+  document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoaded',wire);})();</script>
+<div class="wrap">
+
+<h1>Why the Gym bump refuses old rollout snapshots, and which Gym commit this PR really needs</h1>
+<p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL/pull/5484">NVIDIA-NeMo/RL#5484</a> ·
+upstream <a href="https://github.com/NVIDIA-NeMo/Gym/pull/6846">NVIDIA-NeMo/Gym#6846</a> (open) ·
+RL links pinned to <code>dd4165c</code>, Gym links to <code>001df4f9</code></p>
+<p class="stack">Stack: <span class="me">[1/2] #5484 Gym bump + resume guard</span> →
+<a href="https://github.com/NVIDIA-NeMo/RL/pull/5460"><b>[2/2] #5460</b> looping metrics</a> (its base is this PR's branch; same Gym pin)</p>
+
+<div class="status"><dl>
+<dt>Before</dt><dd>RL pinned Gym <code>9e2e5d0</code>. Gym rollout snapshots were written at RL's Gym checkpoint version 2.</dd>
+<dt>This PR</dt><dd>Moves Gym forward 378 commits, lifts Megatron-Bridge's Hydra cap so Gym's Hydra 1.4 release candidate can install, and bumps the version to 3 so a version-2 snapshot is refused before Gym gets it back.</dd>
+<dt>Status</dt><dd><span class="verdict good">The refusal is correct and needed.</span>
+<span class="verdict open">Open, not fixed in this PR:</span> the Gym pin is a commit that is not on Gym main, and the refusal message doesn't say how to recover. Both are in the review comments.</dd>
+</dl></div>
+
+<div class="bg"><b>Background.</b> In a NeMo Gym run, RL can save a <span class="tip" tabindex="0" data-tip="A save of in-flight episodes taken between trainer checkpoints, so a crash does not throw away half-finished multi-turn rollouts.">rollout snapshot</span>.
+Each Gym server stores the token rows it has captured so far. On resume, each new model call is matched to the earlier call it continues, so the tokens the policy already generated stay marked as <span class="tip" tabindex="0" data-tip="Tokens the policy sampled. Only these get loss; prompt tokens are masked out.">generated (trained on)</span>.
+Dotted words have a short explanation: hover or tap them.</div>
+
+<h2>1 · Resuming an old snapshot after the bump</h2>
+<p>The new Gym tags every captured row with the model server that served it (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/models/model_call_capture.py#L795"><code>_model_ref</code></a>).
+It looks for an earlier call only among rows with the same <code>(agent instance, server name)</code> pair (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/models/token_capture/lineage_scope.py#L47-L49"><code>lineage_scope_key</code></a>).
+Rows saved by the old Gym have no server name, so they look like rows from an unnamed server.
+The next call then finds no match in its own group, and <a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/models/token_capture/lineage.py#L518-L535"><code>resolve_within_lineage_scope</code></a> treats it as a new first call.
+Gym raises no error, and its own state version did not change (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/server_runtime/_checkpoint/store.py#L33"><code>STATE_SCHEMA_VERSION = 1</code></a>), so RL's version is the only check.</p>
+
+<figure>
+<svg viewBox="0 0 940 330" role="img" aria-label="Old snapshot resumed with and without the version check">
+<text x="14" y="22" class="b">One episode: turn 1 saved by old Gym (7 prompt + 5 generated tokens), turn 2 sent after the bump</text>
+<!-- left lane: no guard -->
+<text x="14" y="52" class="red b">Without the version check</text>
+<rect class="box" x="14" y="62" width="280" height="62" rx="6"/>
+<text x="24" y="82">saved row (turn 1), old Gym</text>
+<text x="24" y="102" class="mono">scope (None, None)</text>
+<text x="24" y="118" class="mono dim">no server name stored</text>
+<rect class="box" x="14" y="136" width="280" height="62" rx="6"/>
+<text x="24" y="156">turn 2 call from server "policy"</text>
+<text x="24" y="176" class="mono">scope (None, "policy")</text>
+<text x="24" y="192" class="mono dim">own group is empty → no match</text>
+<rect class="boxr" x="14" y="210" width="280" height="62" rx="6"/>
+<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/models/token_capture/lineage.py#L529-L534"><text x="24" y="230" class="red">ROOT "model_server_changed"</text></a>
+<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/models/token_capture/sink.py#L371-L378"><text x="24" y="250" class="mono red">capture mode="text"</text></a>
+<text x="24" y="266" class="mono dim">turn 1 re-read as prompt</text>
+<line class="lnr" x1="154" y1="124" x2="154" y2="136"/><line class="lnr" x1="154" y1="198" x2="154" y2="210"/>
+<text x="24" y="292">trained tokens from turn 1:</text>
+<g transform="translate(24,300)">
+<rect class="tokp" x="0" y="0" width="14" height="14"/><rect class="tokp" x="16" y="0" width="14" height="14"/><rect class="tokp" x="32" y="0" width="14" height="14"/><rect class="tokp" x="48" y="0" width="14" height="14"/><rect class="tokp" x="64" y="0" width="14" height="14"/><rect class="tokp" x="80" y="0" width="14" height="14"/><rect class="tokp" x="96" y="0" width="14" height="14"/>
+<rect class="tokx" x="112" y="0" width="14" height="14"/><rect class="tokx" x="128" y="0" width="14" height="14"/><rect class="tokx" x="144" y="0" width="14" height="14"/><rect class="tokx" x="160" y="0" width="14" height="14"/><rect class="tokx" x="176" y="0" width="14" height="14"/>
+<text x="198" y="12" class="red b">0 of 5</text></g>
+
+<!-- middle: what should happen (fresh run) -->
+<text x="330" y="52" class="grn b">Same episode, written by new Gym</text>
+<rect class="boxg" x="330" y="62" width="280" height="62" rx="6"/>
+<text x="340" y="82">saved row (turn 1), new Gym</text>
+<text x="340" y="102" class="mono">scope (None, "policy")</text>
+<text x="340" y="118" class="mono dim">server name stored</text>
+<rect class="boxg" x="330" y="136" width="280" height="62" rx="6"/>
+<text x="340" y="156">new call (turn 2) from "policy"</text>
+<text x="340" y="176" class="mono">scope (None, "policy")</text>
+<text x="340" y="192" class="mono grn">match → continues turn 1</text>
+<line class="lng" x1="470" y1="124" x2="470" y2="136"/>
+<text x="340" y="292">trained tokens from turn 1:</text>
+<g transform="translate(340,300)">
+<rect class="tokp" x="0" y="0" width="14" height="14"/><rect class="tokp" x="16" y="0" width="14" height="14"/><rect class="tokp" x="32" y="0" width="14" height="14"/><rect class="tokp" x="48" y="0" width="14" height="14"/><rect class="tokp" x="64" y="0" width="14" height="14"/><rect class="tokp" x="80" y="0" width="14" height="14"/><rect class="tokp" x="96" y="0" width="14" height="14"/>
+<rect class="tokg" x="112" y="0" width="14" height="14"/><rect class="tokg" x="128" y="0" width="14" height="14"/><rect class="tokg" x="144" y="0" width="14" height="14"/><rect class="tokg" x="160" y="0" width="14" height="14"/><rect class="tokg" x="176" y="0" width="14" height="14"/>
+<text x="198" y="12" class="grn b">5 of 5</text></g>
+
+<!-- right: this PR -->
+<text x="646" y="52" class="acc b">This PR: version check first</text>
+<rect class="boxg" x="646" y="62" width="280" height="62" rx="6"/>
+<text x="656" y="82">gym_checkpoint.json says</text>
+<text x="656" y="102" class="mono">"schema_version": 2</text>
+<text x="656" y="118" class="mono dim">RL now reads only 3</text>
+<rect class="boxg" x="646" y="136" width="280" height="62" rx="6"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L231-L239"><text x="656" y="156" class="acc">_require_schema_version</text></a>
+<text x="656" y="176" class="mono">ValueError, run stops</text>
+<text x="656" y="192" class="mono dim">no Gym server gets state back</text>
+<line class="lng" x1="786" y1="124" x2="786" y2="136"/>
+<text x="656" y="226">Never silently trains on the</text>
+<text x="656" y="244">wrong tokens.</text>
+<text x="656" y="276" class="org">Gap: the message doesn't name</text>
+<text x="656" y="294" class="org">the setting that recovers (§3).</text>
+<!-- legend -->
+<rect class="tokp" x="14" y="318" width="10" height="10"/><text x="28" y="327" class="dim" style="font-size:11px">prompt (no loss)</text>
+<rect class="tokg" x="130" y="318" width="10" height="10"/><text x="144" y="327" class="dim" style="font-size:11px">generated, trained</text>
+<rect class="tokx" x="262" y="318" width="10" height="10"/><text x="276" y="327" class="dim" style="font-size:11px">generated, but now treated as prompt</text>
+</svg>
+<figcaption>Left: what the new Gym would do with an old snapshot if RL let it through. Gym logs nothing. Right: the PR's version 3 check stops the resume first.</figcaption>
+</figure>
+
+<p class="pclbl">Restore, before → after (driver process, at resume)</p>
+<pre class="pc"><span class="who"># driver: GymEnvironmentCheckpoint.restored → load the manifest first</span>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L43">GYM_CHECKPOINT_SCHEMA_VERSION</a> = <span class="del">2</span> <span class="add">3</span>  <span class="cm"># the only line that changes behavior</span>
+manifest = <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L211-L214">from_mapping</a>(json)                                 <span class="cm"># checks schema_version before any field</span>
+if manifest.schema_version != VERSION: raise ValueError(...)        <span class="cm"># a v2 snapshot now stops here</span>
+for server in gym_servers: server.<a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L580-L600">checkpoint_restore</a>(manifest)   <span class="cm"># never reached for v2</span></pre>
+<p class="pcref">Real code: <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/checkpointing/nemo_gym.py#L562-L564"><code>GymEnvironmentCheckpoint.restored</code></a> → <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L287"><code>load_gym_checkpoint_manifest</code></a>. The review checked every restore path; all of them go through this check.</p>
+
+<h2>2 · Which Gym commit each PR needs</h2>
+<p>The pin <code>001df4f9</code> is the head of the open Gym PR #6846, which adds the looping detector. That branch split from Gym main at <code>d352586</code>. Main has 33 newer commits, and the branch adds 9 looping commits. Everything this PR's RL code needs (server names on rows, masked public config, the Hydra 1.4 floor) is already at <code>d352586</code>. Only [2/2] imports the looping code (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/rollouts/looping.py#L23"><code>LoopingAssessor</code></a>).</p>
+
+<figure>
+<svg viewBox="0 0 940 210" role="img" aria-label="Gym commit graph and which PR needs which commit">
+<line class="ln" x1="60" y1="80" x2="880" y2="80"/>
+<circle cx="60" cy="80" r="8" style="fill:var(--dim)"/>
+<text x="20" y="60" class="mono">9e2e5d0</text><text x="20" y="108" class="dim" style="font-size:12px">old pin</text>
+<text x="200" y="72" class="dim" style="font-size:12px">369 commits on main</text>
+<a href="https://github.com/NVIDIA-NeMo/Gym/commit/d35258613354b88333a5bbd9894b49aa20345c50"><circle cx="420" cy="80" r="9" style="fill:var(--green)"/><text x="384" y="60" class="mono grn">d352586</text></a>
+<text x="352" y="108" class="grn" style="font-size:12px">on main · fork point</text>
+<text x="560" y="72" class="dim" style="font-size:12px">+33 commits</text>
+<circle cx="860" cy="80" r="8" style="fill:var(--green)"/><text x="826" y="60" class="mono">main</text>
+<path class="lno" d="M420 80 C 470 80, 480 160, 560 160 L 740 160"/>
+<circle cx="740" cy="160" r="9" style="fill:var(--orange)"/>
+<text x="488" y="152" class="org" style="font-size:12px">+9 looping commits (Gym #6846, open)</text>
+<text x="756" y="156" class="mono org">001df4f9</text><text x="756" y="174" class="org" style="font-size:12px">current pin · not on main</text>
+<rect class="boxg" x="40" y="128" width="300" height="62" rx="6"/>
+<text x="52" y="148" class="b">[1/2] #5484 needs only up to here</text>
+<text x="52" y="166" style="font-size:12px">server names on rows · masked config</text>
+<text x="52" y="182" style="font-size:12px">Hydra ≥1.4.0rc3 floor · no dependency change after</text>
+<line class="lng" x1="340" y1="150" x2="410" y2="88"/>
+<text x="600" y="200" class="b" style="font-size:12.5px">[2/2] #5460 needs this (LoopingAssessor)</text>
+<line class="lno" x1="700" y1="188" x2="735" y2="168" style="stroke-width:1.5"/>
+</svg>
+<figcaption>Green: commits on Gym main. Orange: the open looping branch. The 9 looping commits change no dependency files, so moving [1/2] to <code>d352586</code> leaves <code>uv.lock</code> unchanged.</figcaption>
+</figure>
+
+<h2>3 · What the review asks (proposed, not in the PR)</h2>
+<p>Nothing below is implemented.</p>
+<p class="where"><b>Where the fixes land: RL only.</b> The submodule pin, <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/pyproject.toml#L507-L508"><code>pyproject.toml</code></a>, the error in <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L231-L239"><code>_require_schema_version</code></a>, and the <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/docs/guides/single-controller.md#L303">single-controller guide</a>. <b>No Gym change needed for this PR.</b></p>
+<ol class="asks">
+<li id="ask-pin"><b>Pin a Gym main commit here.</b> Use <code>d352586</code> (or newer main) in [1/2] so it can merge now, and move the #6846 pin into [2/2], the only PR that uses it.
+<!--CREF-PIN--></li>
+<li id="ask-hydra"><b>Say why the Hydra override exists.</b> The lock now installs <code>hydra-core 1.4.0rc3</code> and <code>omegaconf 2.4.1rc3</code> (release candidates) for every RL user, because Gym requires that floor and Bridge caps Hydra below 1.4. The comment should say so and say when to remove it. The PR description's "extend the existing override" should say "add": main had no such override.
+<!--CREF-HYDRA--></li>
+<li id="ask-recover"><b>Tell the user how to recover.</b> The error and the guide should name <code>rollout_checkpointing.restore_mode=trainer_checkpoint</code>. If the snapshot came before the first trainer checkpoint, that setting fails (<a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/algorithms/single_controller_utils/setup.py#L1771-L1778">setup.py</a>), so the message must also say to use a new <code>checkpoint_dir</code>.
+<!--CREF-RECOVER--></li>
+</ol>
+
+<div class="warn"><b>So what.</b> The version bump protects training: without it, a resumed run would quietly train on none of the tokens the policy generated before the save. The review asks for three things: pin a Gym commit that is on main so [1/2] can merge on its own, say plainly that every install now gets a Hydra release candidate, and make the refusal message give the setting that recovers the run.</div>
+
+</div>
+</body>
+</html>
