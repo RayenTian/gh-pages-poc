@@ -206,7 +206,7 @@ def <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da0
 <li><b>C2:</b> add a test that checks when <code>allow_system_suffix</code> is set.</li>
 <li><b>C3:</b> fix the guide's last sentence. Users cannot "leave the gate disabled"; RL sets it.</li>
 </ul>
-<!--CREFS-->
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505474">C1 — nemo_gym.py:1429</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505485">C2 — nemo_gym.py:1433</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505492">C3 — context-compaction.md:100</a></p>
 
 <div class="hl"><b>So what.</b> With this PR, Claude Code's budget updates can keep reusing saved tokens whenever the template leaves the start of the prompt alone. When the template moves the system message, the call starts a new root instead of training on a prompt that lost the message. The one blocker is merge order: Gym bump first.</div>
 
