@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVIDIA-NeMo/RL #5255 — with the SSD tier off, puts fail while a nixl checkpoint holds cleared blobs</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922}
+:root[data-theme="light"]{--bg:#ffffff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#d0d7de;--text:#1f2328;
+  --dim:#59636e;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 70px}
+h1{font-size:22px;margin:0 0 8px;line-height:1.3}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--surface2);padding:1.5px 5px;border-radius:5px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.sub{color:var(--dim);font-size:13.5px;margin:0 0 14px}
+#theme-toggle{position:fixed;top:14px;right:16px;z-index:200;background:var(--surface);
+  border:1px solid var(--border);color:var(--text);border-radius:20px;padding:6px 12px;
+  font:13px/1 ui-monospace,monospace;cursor:pointer}
+.status{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 16px 10px;margin:0 0 14px}
+.status dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0}
+.status dt{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding-top:2px}
+.status dd{margin:0;font-size:14px}
+.verdict{font-weight:700}.verdict.good{color:var(--green)}.verdict.open{color:var(--red)}
+nav.chain{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;padding:0}
+nav.chain a,nav.chain span{display:inline-block;padding:5px 11px;border:1px solid var(--border);
+  border-radius:20px;background:var(--surface);text-decoration:none;color:var(--accent);font-size:12.5px;line-height:1.3;white-space:nowrap}
+nav.chain a:hover{background:var(--surface2)}
+nav.chain span.here{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+p.chainnote{color:var(--dim);font-size:12px;margin:0 0 18px}
+.warn{border-left:3px solid var(--red);background:var(--surface);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+.where{border-left:4px solid var(--accent);background:var(--surface);padding:6px 12px;margin:6px 0 10px}
+.cref{margin:6px 0 0;font-size:13px}
+.cref a{display:inline-block;padding:4px 10px;border:1px solid var(--border);border-radius:16px;background:var(--surface);font:12.5px ui-monospace,Menlo,monospace}
+.cref a:hover{background:var(--surface2);text-decoration:none}
+.tip{border-bottom:1px dotted var(--dim);cursor:help;position:relative;outline:none}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:1.7em;z-index:60;
+  width:max-content;max-width:min(340px,80vw);white-space:normal;background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:6px;padding:7px 10px;font:13px/1.45 -apple-system,sans-serif;
+  font-weight:400;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+svg{max-width:100%;height:auto;display:block;margin:14px 0}
+svg .lbl{fill:var(--text);font:12px ui-monospace,Menlo,monospace}
+svg .lb{fill:var(--text);font:bold 13px -apple-system,sans-serif}
+svg .note{fill:var(--dim);font:11.5px -apple-system,sans-serif}
+svg .hdr{fill:var(--accent);font:bold 13px -apple-system,sans-serif}
+svg .ok{fill:var(--green);opacity:.5;stroke:var(--green)}
+svg .held{fill:var(--orange);opacity:.5;stroke:var(--orange)}
+svg .free{fill:none;stroke:var(--dim);stroke-dasharray:4 3}
+svg .bad{fill:var(--red);opacity:.55;stroke:var(--red)}
+svg .badt{fill:var(--red);font:bold 12px ui-monospace,Menlo,monospace}
+svg .goodt{fill:var(--green);font:bold 12px ui-monospace,Menlo,monospace}
+svg .ct{fill:var(--text);font:10.5px ui-monospace,Menlo,monospace}
+svg .sep{stroke:var(--border);stroke-width:1}
+svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace,Menlo,monospace}
+.pc{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 4px}
+.pc .add{color:var(--green);font-weight:600}.pc .del{color:var(--red);text-decoration:line-through}
+.pc .cm{color:var(--dim)}.pc .who{color:var(--orange)}
+.pc a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.pclbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 0}
+.pcref{font-size:12.5px;color:var(--dim);margin:2px 0 10px}
+</style>
+<script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')
+  document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+</head>
+<body>
+<button id="theme-toggle" aria-label="Toggle light/dark theme">🌙 dark</button>
+<script>(function(){var r=document.documentElement,K='gh-pages-theme';
+  function lbl(){var b=document.getElementById('theme-toggle');if(b)b.textContent=r.getAttribute('data-theme')==='light'?'☀ light':'🌙 dark';}
+  function wire(){var b=document.getElementById('theme-toggle');if(!b)return;
+    b.onclick=function(){if(r.getAttribute('data-theme')==='light'){r.removeAttribute('data-theme');try{localStorage.setItem(K,'dark')}catch(e){}}
+      else{r.setAttribute('data-theme','light');try{localStorage.setItem(K,'light')}catch(e){}}lbl();};lbl();}
+  document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoaded',wire);})();</script>
+<div class="wrap">
+
+<h1>With the SSD tier off, a put fails while a nixl checkpoint still holds the room it needs</h1>
+<p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL/pull/5255">NVIDIA-NeMo/RL #5255</a>.
+Permalinks pin the PR head <code>9eb42cf</code>.</p>
+
+<div class="status"><dl>
+<dt>Before</dt><dd>nixl checkpoints used the synchronous save. No put runs while it writes, and a clear frees its room at once.</dd>
+<dt>This PR</dt><dd>With <code>data_plane.nixl.async_checkpoint: true</code>, puts and clears keep running while the checkpoint is written.
+A cleared blob that belongs to the checkpoint keeps its RAM until <code>release()</code>.</dd>
+<dt>Status</dt><dd><span class="verdict open">Open, not fixed in this PR.</span> Raised as review comment C12. It only happens with
+the SSD tier off. With it on, the put spills to disk.</dd>
+</dl></div>
+
+<nav class="chain">
+  <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-5255-nixl-two-phase.html">1 · what changes</a>
+  <span class="here">2 · puts fail with SSD off</span>
+</nav>
+<p class="chainnote">Two pages on this PR. This one: the open bug.</p>
+
+<p>Each storage unit owns a fixed RAM area, the <span class="tip" tabindex="0" data-tip="The unit's registered RAM buffer. Puts are written straight into regions of it.">slab</span>.
+After a capture, the trainer keeps clearing rows it has used. A cleared blob that the checkpoint still needs goes to
+<code>_released_held</code> instead of being freed (<a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L852-L858"><code>_drop</code></a>).
+When a put finds no free room, <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L705-L722"><code>alloc</code></a>
+answers <span class="tip" tabindex="0" data-tip="A reply that means 'room is coming back soon': the client waits and retries until its deadline.">"busy"</span>
+only for room that readers will give back. It does not count room a checkpoint holds, so it answers <code>UnitFull</code>.
+The client <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl/blobstore.py#L254-L255">raises that to the caller</a> at once.</p>
+
+<h2>One unit, 8 slab regions of 4 KiB, SSD tier off</h2>
+<svg viewBox="0 0 940 400" role="img" aria-label="Slab cells: with the old path clearing 5 blobs frees 5 regions and the put lands; with a held capture the 5 cleared regions stay held, free is 0, and the put fails with UnitFull">
+  <text class="hdr" x="14" y="22">Same steps, run on a CPU test unit at 9eb42cf: put a0..a7, clear a0..a4, put one 4 KiB blob n</text>
+
+  <text class="lb" x="14" y="62">Old path</text>
+  <text class="note" x="14" y="78">(no capture held)</text>
+  <rect class="free" x="150" y="48" width="56" height="30"/><rect class="free" x="210" y="48" width="56" height="30"/>
+  <rect class="free" x="270" y="48" width="56" height="30"/><rect class="free" x="330" y="48" width="56" height="30"/>
+  <rect class="free" x="390" y="48" width="56" height="30"/>
+  <rect class="ok" x="450" y="48" width="56" height="30"/><text class="ct" x="468" y="67">a5</text>
+  <rect class="ok" x="510" y="48" width="56" height="30"/><text class="ct" x="528" y="67">a6</text>
+  <rect class="ok" x="570" y="48" width="56" height="30"/><text class="ct" x="588" y="67">a7</text>
+  <text class="note" x="640" y="60">clear a0..a4 → 5 regions free</text>
+  <text class="note" x="640" y="74">free_bytes = 20480</text>
+  <rect class="ok" x="150" y="86" width="56" height="22"/><text class="ct" x="172" y="101">n</text>
+  <text class="goodt" x="216" y="102">put n → lands in a freed region</text>
+
+  <line class="sep" x1="14" y1="128" x2="926" y2="128"/>
+
+  <text class="lb" x="14" y="166">This PR</text>
+  <text class="note" x="14" y="182">(capture held,</text>
+  <text class="note" x="14" y="196">persist running)</text>
+  <rect class="held" x="150" y="152" width="56" height="30" style="stroke-dasharray:4 3"/><text class="ct" x="168" y="171">a0</text>
+  <rect class="held" x="210" y="152" width="56" height="30" style="stroke-dasharray:4 3"/><text class="ct" x="228" y="171">a1</text>
+  <rect class="held" x="270" y="152" width="56" height="30" style="stroke-dasharray:4 3"/><text class="ct" x="288" y="171">a2</text>
+  <rect class="held" x="330" y="152" width="56" height="30" style="stroke-dasharray:4 3"/><text class="ct" x="348" y="171">a3</text>
+  <rect class="held" x="390" y="152" width="56" height="30" style="stroke-dasharray:4 3"/><text class="ct" x="408" y="171">a4</text>
+  <rect class="held" x="450" y="152" width="56" height="30"/><text class="ct" x="468" y="171">a5</text>
+  <rect class="held" x="510" y="152" width="56" height="30"/><text class="ct" x="528" y="171">a6</text>
+  <rect class="held" x="570" y="152" width="56" height="30"/><text class="ct" x="588" y="171">a7</text>
+  <text class="note" x="640" y="164">clear a0..a4 → kept in _released_held (5)</text>
+  <text class="note" x="640" y="178">free_bytes = 0, quarantined = 0</text>
+  <rect class="bad" x="150" y="190" width="56" height="22"/><text class="ct" x="172" y="205">n</text>
+  <text class="badt" x="216" y="206">put n → UnitFull: need 4096 B, free 0 B (largest 0 B)</text>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L707-L718"><text x="216" y="226">alloc: busy only for quarantined room</text></a>
+  <text class="note" x="216" y="244">after release_shard: free_bytes = 20480 and the same put works, but the caller already got the error</text>
+
+  <line class="sep" x1="14" y1="262" x2="926" y2="262"/>
+
+  <text class="lb" x="14" y="300">Proposed fix</text>
+  <text class="note" x="14" y="316">(C12, not in the PR)</text>
+  <rect class="held" x="150" y="286" width="56" height="30" style="stroke-dasharray:4 3"/>
+  <rect class="held" x="210" y="286" width="56" height="30" style="stroke-dasharray:4 3"/>
+  <rect class="held" x="270" y="286" width="56" height="30" style="stroke-dasharray:4 3"/>
+  <rect class="held" x="330" y="286" width="56" height="30" style="stroke-dasharray:4 3"/>
+  <rect class="held" x="390" y="286" width="56" height="30" style="stroke-dasharray:4 3"/>
+  <text class="note" x="460" y="298">held room counts as "comes back":</text>
+  <text class="note" x="460" y="312">0 free + 20480 held ≥ 4096 needed → answer busy</text>
+  <text class="goodt" x="150" y="342">put n waits → release() frees 5 regions → put n lands</text>
+  <text class="note" x="150" y="360">fails only if persist runs longer than the put deadline (op_timeout_s), as a timeout</text>
+
+  <rect class="ok" x="14" y="378" width="14" height="10"/><text class="note" x="34" y="387">live blob</text>
+  <rect class="held" x="120" y="378" width="14" height="10"/><text class="note" x="140" y="387">held by the checkpoint</text>
+  <rect class="held" x="290" y="378" width="14" height="10" style="stroke-dasharray:3 2"/><text class="note" x="310" y="387">cleared, still held (not free)</text>
+  <rect class="free" x="500" y="378" width="14" height="10"/><text class="note" x="520" y="387">free region</text>
+  <rect class="bad" x="610" y="378" width="14" height="10"/><text class="note" x="630" y="387">failed put</text>
+</svg>
+
+<h2>The fix, as pseudocode (proposed, not in the PR)</h2>
+<p class="where"><b>Where the fix lands: RL only, one file.</b>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py"><code>nixl_storage_unit.py</code></a>
+(<code>_drop</code>, <code>_drop_holds</code>, <code>alloc</code>), plus one README sentence. The client needs no change: it already waits on a busy reply.</p>
+<p class="pclbl">alloc on the storage unit, after the fix</p>
+<pre class="pc"><span class="who"># storage-unit actor, under the unit lock; a client put asks for room</span>
+def <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L696-L722">alloc</a>(blob, nbytes):
+    try: return slab.alloc(nbytes)
+    except UnitFull:
+<span class="add">        back = slab.quarantined + held_released_bytes</span>   <span class="cm"># room that comes back</span>
+<span class="del">        if no_ssd and slab.quarantined and slab.free + slab.quarantined &gt;= nbytes:</span>
+<span class="add">        if no_ssd and back and slab.free + back &gt;= nbytes:</span>
+            raise Busy                                  <span class="cm"># client waits, retries</span>
+        raise                                           <span class="cm"># UnitFull: the put fails</span>
+<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L852-L858">_drop</a>(blob):  ... if held: held_released_bytes += size</span>      <span class="cm"># clear during a capture</span>
+<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L1117-L1127">_drop_holds</a>(...): ... held_released_bytes -= size</span>  <span class="cm"># release() frees it</span></pre>
+<p class="pcref">Test: the CPU repro above, with <code>release_shard</code> called from a thread after ~0.2 s; the put must return, not raise.</p>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5255">review comment C12 — nixl_storage_unit.py:1081</a></p>
+
+<div class="warn"><b>So what.</b> A run with the SSD tier off and a slab sized close to one step's data can crash mid-run the first
+time a checkpoint is written with <code>async_checkpoint</code> on. The old synchronous save never hit this. With the SSD tier on (the
+example config's default), puts spill to disk instead. The fix makes the put wait for <code>release()</code>, which takes about the length of one persist.</div>
+
+</div>
+</body>
+</html>
