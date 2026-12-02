@@ -81,7 +81,7 @@ ol.asks li{margin:0 0 8px}
 <p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL/pull/5484">NVIDIA-NeMo/RL#5484</a> ·
 upstream <a href="https://github.com/NVIDIA-NeMo/Gym/pull/6846">NVIDIA-NeMo/Gym#6846</a> (open) ·
 RL links pinned to <code>dd4165c</code>, Gym links to <code>001df4f9</code></p>
-<p class="stack">Stack: <span class="me">[1/2] #5484 Gym bump + resume guard</span> →
+<p class="stack">Merge order: <a href="https://github.com/NVIDIA-NeMo/RL/pull/5432"><b>#5432</b> Gym → 91666f9 (on Gym main)</a>, which takes this PR's resume guard → <span class="me">[1/2] #5484 Gym pin move + Hydra override</span> →
 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5460"><b>[2/2] #5460</b> looping metrics</a> (its base is this PR's branch; same Gym pin)</p>
 
 <div class="status"><dl>
@@ -204,13 +204,14 @@ for server in gym_servers: server.<a href="https://github.com/NVIDIA-NeMo/RL/blo
 
 <h2>3 · What the review asks (proposed, not in the PR)</h2>
 <p>Nothing below is implemented.</p>
-<p class="where"><b>Where the fixes land: RL only.</b> The submodule pin, <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/pyproject.toml#L507-L508"><code>pyproject.toml</code></a>, the error in <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L231-L239"><code>_require_schema_version</code></a>, and the <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/docs/guides/single-controller.md#L303">single-controller guide</a>. <b>No Gym change needed for this PR.</b></p>
+<p class="where"><b>Where the fixes land: RL only; the guard and doc changes in #5432, the pin and Hydra changes in this PR.</b> The submodule pin, <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/pyproject.toml#L507-L508"><code>pyproject.toml</code></a>, the error in <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L231-L239"><code>_require_schema_version</code></a>, and the <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/docs/guides/single-controller.md#L303">single-controller guide</a>. <b>No Gym change needed for this PR.</b></p>
 <ol class="asks">
-<li id="ask-pin"><b>Pin a Gym main commit here.</b> Use <code>d352586</code> (or newer main) in [1/2] so it can merge now, and move the #6846 pin into [2/2], the only PR that uses it.
+<li id="ask-pin"><b>Merge order: #5432 first, then this PR.</b> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5432">#5432</a> moves Gym to <code>91666f9</code>, which already tags rows with their model server, so the version-3 guard, its test and the doc updates move there. This PR then keeps the pin move and the Hydra override, and the pin must be a Gym main commit: use <code>d352586</code>, and move the #6846 pin into [2/2], the only PR that uses it.
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5432#discussion_r4775816002">review comment C1 on #5432</a></p>
 <p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5484#discussion_r4762645901">review comment C1 — 3rdparty/Gym-workspace/Gym</a></p></li>
 <li id="ask-hydra"><b>Say why the Hydra override exists.</b> The lock now installs <code>hydra-core 1.4.0rc3</code> and <code>omegaconf 2.4.1rc3</code> (release candidates) for every RL user, because Gym requires that floor and Bridge caps Hydra below 1.4. The comment should say so and say when to remove it. The PR description's "extend the existing override" should say "add": main had no such override.
 <p class="cref">🟡 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5484#discussion_r4762644556">review comment C2 — pyproject.toml:507</a></p></li>
-<li id="ask-recover"><b>Tell the user how to recover.</b> The error and the guide should name <code>rollout_checkpointing.restore_mode=trainer_checkpoint</code>. If the snapshot came before the first trainer checkpoint, that setting fails (<a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/algorithms/single_controller_utils/setup.py#L1771-L1778">setup.py</a>), so the message must also say to use a new <code>checkpoint_dir</code>.
+<li id="ask-recover"><b>Tell the user how to recover</b> (applied in #5432, where this code moves). The error and the guide should name <code>rollout_checkpointing.restore_mode=trainer_checkpoint</code>. If the snapshot came before the first trainer checkpoint, that setting fails (<a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/algorithms/single_controller_utils/setup.py#L1771-L1778">setup.py</a>), so the message must also say to use a new <code>checkpoint_dir</code>.
 <p class="cref">🟡 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5484#discussion_r4762644573">review comment C3 — gym_checkpoint_coordinator.py:234</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5484#discussion_r4762644586">review comment C4 — single-controller.md:303</a></p></li>
 </ol>
 
