@@ -229,11 +229,14 @@ await self._sync_weights()                                                      
 <h2>Three ways to fake the trainer (B and C are proposed, not in the PR)</h2>
 <p>Nothing in B or C is implemented. They differ in <b>where</b> the fake sits, so they differ in how much of the training code a
 simulator run still exercises.</p>
+<p>Two facts make the table readable. <b>Logprobs</b> are the trainer's job: a GPU forward pass writes
+<code>prev_logprobs</code>. <b>Advantages</b> are the controller's job, not the trainer's, and they read that
+<code>prev_logprobs</code> column. So advantages can only run if something writes the column.</p>
 <table>
-<tr><th></th><th>Where the fake sits</th><th>What the controller sees</th><th>Training code a simulator run still runs</th></tr>
-<tr><td><b>A · this PR</b></td><td><code>NoOpTrainer</code> in place of <code>TQPolicy</code>. It answers only data-plane and metrics calls.</td><td>Has to know: 6 <code>no_op</code> checks skip the calls <code>NoOpTrainer</code> lacks.</td><td>None of the trainer side; logprobs and advantages are skipped.</td></tr>
-<tr><td><b>B · full stand-in</b></td><td><code>FullNoOpTrainer</code> in place of <code>TQPolicy</code>. It answers every call.</td><td>Does not know (except the hold).</td><td>Advantages. Not <code>TQPolicy</code>: its driver code is copied, and can drift.</td></tr>
-<tr><td><b>C · simulator worker</b></td><td>The real <code>TQPolicy</code>, with <code>SimulatedPolicyWorker</code> CPU actors under it.</td><td>Does not know (except the hold).</td><td>Advantages and all of <code>TQPolicy</code>: sharding, metrics merge, data-plane reads.</td></tr>
+<tr><th></th><th>Logprobs (trainer step)</th><th>Advantages (controller step)</th><th>TQPolicy's own code</th><th>Checks in the controller</th></tr>
+<tr><td><b>A · this PR</b></td><td>Skipped. Nothing writes <code>prev_logprobs</code>.</td><td>Skipped, by a check, since their input is missing.</td><td>Not run: replaced by <code>NoOpTrainer</code>.</td><td>6</td></tr>
+<tr><td><b>B · full stand-in</b></td><td>Faked: <code>FullNoOpTrainer</code> copies <code>generation_logprobs</code> into <code>prev_logprobs</code>.</td><td>Run, as in training.</td><td>Not run: replaced by <code>FullNoOpTrainer</code>, a hand-written copy of its method list.</td><td>1 (the hold)</td></tr>
+<tr><td><b>C · simulator worker</b></td><td>Faked the same way, inside the worker.</td><td>Run, as in training.</td><td>Run: the real <code>TQPolicy</code> splits the batch across workers, merges their replies and reads the data plane.</td><td>1 (the hold)</td></tr>
 </table>
 <p class="pclbl">C · simulator worker (proposed): a third worker class, chosen where Policy already picks one</p>
 <pre class="pc"><span class="who"># driver: Policy.__init__ already picks a worker class per backend</span>
