@@ -80,7 +80,7 @@ svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace
 
 <h1>With the SSD tier off, a put fails while a nixl checkpoint still holds the room it needs</h1>
 <p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL/pull/5255">NVIDIA-NeMo/RL #5255</a>.
-Permalinks pin the PR head <code>9eb42cf</code>.</p>
+Permalinks pin the PR head <code>036151b</code>.</p>
 
 <div class="status"><dl>
 <dt>Before</dt><dd>nixl checkpoints used the synchronous save. No put runs while it writes, and a clear frees its room at once.</dd>
@@ -98,11 +98,11 @@ the SSD tier off. With it on, the put spills to disk.</dd>
 
 <p>Each storage unit owns a fixed RAM area, the <span class="tip" tabindex="0" data-tip="The unit's registered RAM buffer. Puts are written straight into regions of it.">slab</span>.
 After a capture, the trainer keeps clearing rows it has used. A cleared blob that the checkpoint still needs goes to
-<code>_released_held</code> instead of being freed (<a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L852-L858"><code>_drop</code></a>).
-When a put finds no free room, <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L705-L722"><code>alloc</code></a>
+<code>_released_held</code> instead of being freed (<a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L852-L858"><code>_drop</code></a>).
+When a put finds no free room, <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L705-L722"><code>alloc</code></a>
 answers <span class="tip" tabindex="0" data-tip="A reply that means 'room is coming back soon': the client waits and retries until its deadline.">"busy"</span>
 only for room that readers will give back. It does not count room a checkpoint holds, so it answers <code>UnitFull</code>.
-The client <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl/blobstore.py#L254-L255">raises that to the caller</a> at once.</p>
+The client <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl/blobstore.py#L254-L255">raises that to the caller</a> at once.</p>
 
 <h2>One unit, 8 slab regions of 4 KiB, SSD tier off</h2>
 <svg viewBox="0 0 940 400" role="img" aria-label="Slab cells: with the old path clearing 5 blobs frees 5 regions and the put lands; with a held capture the 5 cleared regions stay held, free is 0, and the put fails with UnitFull">
@@ -138,7 +138,7 @@ The client <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e
   <text class="note" x="640" y="178">free_bytes = 0, quarantined = 0</text>
   <rect class="bad" x="150" y="190" width="56" height="22"/><text class="ct" x="172" y="205">n</text>
   <text class="badt" x="216" y="206">put n → UnitFull: need 4096 B, free 0 B (largest 0 B)</text>
-  <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L707-L718"><text x="216" y="226">alloc: busy only for quarantined room</text></a>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L707-L718"><text x="216" y="226">alloc: busy only for quarantined room</text></a>
   <text class="note" x="216" y="244">after release_shard: free_bytes = 20480 and the same put works, but the caller already got the error</text>
 
   <line class="sep" x1="14" y1="262" x2="926" y2="262"/>
@@ -164,11 +164,11 @@ The client <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e
 
 <h2>The fix, as pseudocode (proposed, not in the PR)</h2>
 <p class="where"><b>Where the fix lands: RL only, one file.</b>
-<a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py"><code>nixl_storage_unit.py</code></a>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py"><code>nixl_storage_unit.py</code></a>
 (<code>_drop</code>, <code>_drop_holds</code>, <code>alloc</code>), plus one README sentence. The client needs no change: it already waits on a busy reply.</p>
 <p class="pclbl">alloc on the storage unit, after the fix</p>
 <pre class="pc"><span class="who"># storage-unit actor, under the unit lock; a client put asks for room</span>
-def <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L696-L722">alloc</a>(blob, nbytes):
+def <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L696-L722">alloc</a>(blob, nbytes):
     try: return slab.alloc(nbytes)
     except UnitFull:
 <span class="add">        back = slab.quarantined + held_released_bytes</span>   <span class="cm"># room that comes back</span>
@@ -176,10 +176,10 @@ def <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c8
 <span class="add">        if no_ssd and back and slab.free + back &gt;= nbytes:</span>
             raise Busy                                  <span class="cm"># client waits, retries</span>
         raise                                           <span class="cm"># UnitFull: the put fails</span>
-<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L852-L858">_drop</a>(blob):  ... if held: held_released_bytes += size</span>      <span class="cm"># clear during a capture</span>
-<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/9eb42cfaa593a1601314e8fcf3c856fad5aab63b/nemo_rl/data_plane/nixl_storage_unit.py#L1117-L1127">_drop_holds</a>(...): ... held_released_bytes -= size</span>  <span class="cm"># release() frees it</span></pre>
+<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L852-L858">_drop</a>(blob):  ... if held: held_released_bytes += size</span>      <span class="cm"># clear during a capture</span>
+<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1117-L1127">_drop_holds</a>(...): ... held_released_bytes -= size</span>  <span class="cm"># release() frees it</span></pre>
 <p class="pcref">Test: the CPU repro above, with <code>release_shard</code> called from a thread after ~0.2 s; the put must return, not raise.</p>
-<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5255">review comment C12 — nixl_storage_unit.py:1081</a></p>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5255#discussion_r4765755551">review comment C12 — nixl_storage_unit.py:1081</a></p>
 
 <div class="warn"><b>So what.</b> A run with the SSD tier off and a slab sized close to one step's data can crash mid-run the first
 time a checkpoint is written with <code>async_checkpoint</code> on. The old synchronous save never hit this. With the SSD tier on (the
