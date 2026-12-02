@@ -99,60 +99,65 @@ svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace
 
 <p>Some chat templates move every system message to the top of the prompt. If a system message arrives after the answer, the template renders it <i>before</i> the history. Counting end-of-turn tokens then cuts in the wrong place: the system message is cut away and the history appears twice. The PR's fix is one comparison in <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/vllm/chat_server.py#L298-L307"><code>_render_chat_call</code></a>: does the full render start with the history render? Only <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/capture_context.py#L70-L75"><code>decide_capture_input</code></a> reads the answer, and only when the new messages include a system message.</p>
 
-<svg viewBox="0 0 940 470" role="img" aria-label="Same conversation, two templates: the check passes when the system message stays at the end and fails when the template moves it to the top">
-  <text class="hdr" x="14" y="22">Same call, two chat templates · token ids are made up and small</text>
-  <text class="d" x="14" y="42">10 = user "task" · 31 = answer (template) · 77 = token the model made · 2 = turn end · 99 = system "budget" · 7 = "assistant:"</text>
+<svg viewBox="0 0 940 540" role="img" aria-label="Same conversation, two templates: the check passes when the system message stays at the end and fails when the template moves it to the top">
+  <text class="hdr" x="14" y="22">One call, two chat templates · each word below is one token</text>
+  <text class="d" x="14" y="42">BUDGET = the system message the agent added after the answer · END = end of turn · ▶ = the "assistant:" prompt</text>
 
-  <rect class="box" x="14" y="56" width="912" height="56" rx="8"/>
-  <text class="tb" x="26" y="77">Inputs both lanes share</text>
-  <text class="t" x="26" y="99">saved tokens [10, 77, 31, 2]     history render (up to the last answer) [10, 31, 2]</text>
+  <rect class="box" x="14" y="56" width="912" height="96" rx="8"/>
+  <text class="t" x="26" y="80">saved tokens, exactly as the model made them:  [TASK, ans, wer, END]</text>
+  <text class="t" x="26" y="102">the same history, rendered again:               [TASK, answer, END]</text>
+  <text class="d" x="26" y="126">The model wrote its reply as two tokens ("ans" "wer"); the template writes the same text as one ("answer").</text>
+  <text class="d" x="26" y="142">The splice swaps the saved tokens in, so training sees what the model really produced.</text>
 
   <!-- lane A -->
-  <rect class="boxg" x="14" y="126" width="448" height="330" rx="8"/>
-  <text class="tb" x="26" y="148">A · template keeps the system message at the end</text>
-  <text class="t" x="26" y="174">full render</text>
-  <text class="t" x="26" y="194">[10, 31, 2, 99, 2, 7]</text>
-  <line class="ln" x1="238" y1="204" x2="238" y2="222"/>
-  <text class="t" x="26" y="240">check: full[:3] == history?</text>
-  <text class="g" x="26" y="260">[10, 31, 2] == [10, 31, 2]  → stable</text>
-  <line class="ln" x1="238" y1="270" x2="238" y2="288"/>
-  <text class="t" x="26" y="306">splice saved tokens over the history</text>
-  <text class="g" x="26" y="328">[10, 77, 31, 2, 99, 2, 7]</text>
-  <text class="d" x="26" y="350">system message kept, saved tokens reused</text>
-  <text class="d" x="26" y="392">Before this PR: Gym refused this call,</text>
-  <text class="d" x="26" y="410">so it became a new root with no reuse.</text>
-  <a href="https://github.com/NVIDIA-NeMo/Gym/blob/461f7e6cdc1182c372c6e6637a0b6ee087cc1854/nemo_gym/models/token_capture/sink.py#L423-L428"><text x="26" y="432">Gym sink.py L423-L428 (the gate)</text></a>
+  <rect class="boxg" x="14" y="166" width="448" height="360" rx="8"/>
+  <text class="tb" x="26" y="188">A · template keeps the system message at the end</text>
+  <text class="t" x="26" y="214">full render</text>
+  <text class="t" x="26" y="234">[TASK, answer, END, BUDGET, END, ▶]</text>
+  <line class="ln" x1="238" y1="244" x2="238" y2="262"/>
+  <text class="t" x="26" y="280">check: does it start with the history?</text>
+  <text class="g" x="26" y="300">[TASK, answer, END] … yes → reuse</text>
+  <line class="ln" x1="238" y1="310" x2="238" y2="328"/>
+  <text class="t" x="26" y="346">swap the saved tokens in:</text>
+  <text class="g" x="26" y="368">[TASK, ans, wer, END, BUDGET, END, ▶]</text>
+  <text class="d" x="26" y="390">BUDGET kept, saved tokens reused</text>
+  <text class="d" x="26" y="432">Before this PR (forest mode): Gym refused this</text>
+  <text class="d" x="26" y="450">call, so it became a new root with no reuse.</text>
+  <a href="https://github.com/NVIDIA-NeMo/Gym/blob/461f7e6cdc1182c372c6e6637a0b6ee087cc1854/nemo_gym/models/token_capture/sink.py#L423-L428"><text x="26" y="474">Gym sink.py L423-L428 (the gate)</text></a>
 
   <!-- lane B -->
-  <rect class="box" x="478" y="126" width="448" height="330" rx="8"/>
-  <text class="tb" x="490" y="148">B · template moves system messages to the top</text>
-  <text class="t" x="490" y="174">full render</text>
-  <text class="t" x="490" y="194">[99, 2, 10, 31, 2, 7]</text>
-  <rect class="boxr" x="490" y="212" width="200" height="226" rx="6"/>
-  <text class="r" x="500" y="232">gate on, no check</text>
-  <text class="t" x="500" y="254">cut after 1st turn end</text>
-  <text class="t" x="500" y="274">[10,77,31,2]</text>
-  <text class="t" x="500" y="292">+ [10,31,2,7]</text>
-  <text class="r" x="500" y="318">99 is gone,</text>
-  <text class="r" x="500" y="336">history twice</text>
-  <text class="d" x="500" y="362">Forest: this PR</text>
-  <text class="d" x="500" y="378">prevents it.</text>
-  <text class="r" x="500" y="400">Non-forest: still</text>
-  <text class="r" x="500" y="418">happens (C4)</text>
-  <rect class="boxg" x="704" y="212" width="210" height="226" rx="6"/>
-  <text class="g" x="714" y="232">with the check</text>
-  <text class="t" x="714" y="254">full[:3] = [99,2,10]</text>
-  <text class="t" x="714" y="274">≠ [10, 31, 2]</text>
-  <text class="o" x="714" y="296">→ not stable</text>
-  <text class="t" x="714" y="320">new root, full prompt:</text>
-  <text class="g" x="714" y="342">[99,2,10,31,2,7]</text>
-  <text class="d" x="714" y="366">correct prompt;</text>
-  <text class="d" x="714" y="382">no reuse this call</text>
-  <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/capture_context.py#L70-L75"><text x="714" y="410">capture_context.py</text></a>
-  <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/capture_context.py#L70-L75"><text x="714" y="426">L70-L75</text></a>
+  <rect class="box" x="478" y="166" width="448" height="360" rx="8"/>
+  <text class="tb" x="490" y="188">B · template moves system messages to the top</text>
+  <text class="t" x="490" y="214">full render</text>
+  <text class="t" x="490" y="234">[BUDGET, END, TASK, answer, END, ▶]</text>
+  <rect class="boxr" x="490" y="252" width="206" height="262" rx="6"/>
+  <text class="r" x="500" y="272">no check</text>
+  <text class="t" x="500" y="294">cut after the 1st END,</text>
+  <text class="t" x="500" y="312">put saved tokens first:</text>
+  <text class="t" x="500" y="334">[TASK, ans, wer, END,</text>
+  <text class="t" x="500" y="352"> TASK, answer, END, ▶]</text>
+  <text class="r" x="500" y="376">BUDGET is gone,</text>
+  <text class="r" x="500" y="394">history twice</text>
+  <text class="d" x="500" y="438">Forest: this PR</text>
+  <text class="d" x="500" y="454">prevents it.</text>
+  <text class="r" x="500" y="478">Non-forest: still</text>
+  <text class="r" x="500" y="496">happens (C4)</text>
+  <rect class="boxg" x="708" y="252" width="206" height="262" rx="6"/>
+  <text class="g" x="718" y="272">with the check</text>
+  <text class="t" x="718" y="294">starts with</text>
+  <text class="t" x="718" y="312">[BUDGET, END, TASK],</text>
+  <text class="t" x="718" y="330">not the history</text>
+  <text class="o" x="718" y="352">→ don't reuse</text>
+  <text class="t" x="718" y="376">new root, full prompt:</text>
+  <text class="g" x="718" y="398">[BUDGET, END, TASK,</text>
+  <text class="g" x="718" y="416"> answer, END, ▶]</text>
+  <text class="d" x="718" y="440">correct prompt;</text>
+  <text class="d" x="718" y="456">no reuse this call</text>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/capture_context.py#L70-L75"><text x="718" y="484">capture_context.py</text></a>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/capture_context.py#L70-L75"><text x="718" y="500">L70-L75</text></a>
 </svg>
 
-<p>The numbers are the ones the PR's own test uses, in <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/tests/unit/models/generation/test_vllm_chat_template_wiring.py#L1077-L1153"><code>test_system_suffix_checks_rendered_prefix_before_capture</code></a>: lane A expects <code>[10, 77, 31, 2, 99, 2, 7]</code>, and lane B expects the full render unchanged as a new root. The red box is the splice run by hand on lane B's tokens.</p>
+<p>This is the PR's own test, <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/tests/unit/models/generation/test_vllm_chat_template_wiring.py#L1077-L1153"><code>test_system_suffix_checks_rendered_prefix_before_capture</code></a>, with its token ids written as words. The red box is the splice run on lane B's tokens with no check. The review ran it, and it gives exactly that result.</p>
 
 <h2>The change, as pseudocode</h2>
 <p class="pclbl">Render step, before (base <code>9a7640c</code>)</p>
@@ -201,7 +206,7 @@ def <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da0
 <li><b>C1 (blocking):</b> rebase onto main once a Gym bump with Gym #5771 lands. At the current pin an existing unit test fails, and forest runs on vLLM fail at Gym startup.</li>
 <li><b>C2:</b> add a test that checks when <code>allow_system_suffix</code> is set.</li>
 <li><b>C3:</b> fix the guide's last sentence. Users cannot "leave the gate disabled"; RL sets it.</li>
-<li><b>C4 (older bug, asked to fix here):</b> in <i>non-forest</i> capture, Gym links a call by the assistant text alone and sends a plain <code>token_in</code> admission, so this check never runs and the splice in the red box above really happens. A test run gives <code>[10, 77, 31, 2, 10, 31, 2, 7]</code> on both this PR and its base. DeepSeek-R1-Distill's template moves a late system message to the top. Non-forest rollouts are one token chain and cannot start a new root, so the ask is to reject the call with a 400.</li>
+<li><b>C4 (older bug, asked to fix here):</b> in <i>non-forest</i> capture, Gym links a call by the assistant text alone and sends a plain <code>token_in</code> admission, so this check never runs and the splice in the red box above really happens. A test run gives the red box's result, <code>[TASK, ans, wer, END, TASK, answer, END, ▶]</code>, on both this PR and its base. DeepSeek-R1-Distill's template moves a late system message to the top. Non-forest rollouts are one token chain and cannot start a new root, so the ask is to reject the call with a 400.</li>
 </ul>
 <p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505474">C1 — nemo_gym.py:1429</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505485">C2 — nemo_gym.py:1433</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505492">C3 — context-compaction.md:100</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766663823">C4 — chat_server.py:262</a></p>
 
