@@ -87,15 +87,16 @@ RL links pinned to <code>dd4165c</code>, Gym links to <code>001df4f9</code></p>
 <div class="status"><dl>
 <dt>Before</dt><dd>RL pinned Gym <code>9e2e5d0</code>. Gym rollout snapshots were written at RL's Gym checkpoint version 2.</dd>
 <dt>This PR</dt><dd>Moves Gym forward 378 commits, lifts Megatron-Bridge's Hydra cap so Gym's Hydra 1.4 release candidate can install, and bumps the version to 3 so a version-2 snapshot is refused before Gym gets it back.</dd>
-<dt>Status</dt><dd><span class="verdict good">The refusal is correct and needed.</span>
-<span class="verdict open">Open, not fixed in this PR:</span> the Gym pin is a commit that is not on Gym main, and the refusal message doesn't say how to recover. Both are in the review comments.</dd>
+<dt>Plan</dt><dd><a href="https://github.com/NVIDIA-NeMo/RL/pull/5432">#5432</a> merges first. Its Gym <code>91666f9</code> already has the change that makes old snapshots unsafe, so the version-3 guard (section 1) moves there. This PR then keeps only the pin move and the Hydra override.</dd>
+<dt>Status</dt><dd><span class="verdict good">The refusal is correct and needed, in #5432.</span>
+<span class="verdict open">Open:</span> the guard has not moved to #5432 yet, this PR's Gym pin is not on Gym main, and the refusal message doesn't say how to recover (that fix goes in #5432 with the guard). All three are in the review comments.</dd>
 </dl></div>
 
 <div class="bg"><b>Background.</b> In a NeMo Gym run, RL can save a <span class="tip" tabindex="0" data-tip="A save of in-flight episodes taken between trainer checkpoints, so a crash does not throw away half-finished multi-turn rollouts.">rollout snapshot</span>.
 Each Gym server stores the token rows it has captured so far. On resume, each new model call is matched to the earlier call it continues, so the tokens the policy already generated stay marked as <span class="tip" tabindex="0" data-tip="Tokens the policy sampled. Only these get loss; prompt tokens are masked out.">generated (trained on)</span>.
 Dotted words have a short explanation: hover or tap them.</div>
 
-<h2>1 · Resuming an old snapshot after the bump</h2>
+<h2>1 · Resuming an old snapshot after the bump (guard moves to #5432)</h2>
 <p>The new Gym tags every captured row with the model server that served it (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/models/model_call_capture.py#L795"><code>_model_ref</code></a>).
 It looks for an earlier call only among rows with the same <code>(agent instance, server name)</code> pair (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/models/token_capture/lineage_scope.py#L47-L49"><code>lineage_scope_key</code></a>).
 Rows saved by the old Gym have no server name, so they look like rows from an unnamed server.
@@ -175,7 +176,8 @@ for server in gym_servers: server.<a href="https://github.com/NVIDIA-NeMo/RL/blo
 <p class="pcref">Real code: <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/checkpointing/nemo_gym.py#L562-L564"><code>GymEnvironmentCheckpoint.restored</code></a> → <a href="https://github.com/NVIDIA-NeMo/RL/blob/dd4165c942bbf2d4d365d7fbe3c1ef24e6d9ee79/nemo_rl/environments/gym_checkpoint_coordinator.py#L287"><code>load_gym_checkpoint_manifest</code></a>. The review checked every restore path; all of them go through this check.</p>
 
 <h2>2 · Which Gym commit each PR needs</h2>
-<p>The pin <code>001df4f9</code> is the head of the open Gym PR #6846, which adds the looping detector. That branch split from Gym main at <code>d352586</code>. Main has 33 newer commits, and the branch adds 9 looping commits. Everything this PR's RL code needs (server names on rows, masked public config, the Hydra 1.4 floor) is already at <code>d352586</code>. Only [2/2] imports the looping code (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/rollouts/looping.py#L23"><code>LoopingAssessor</code></a>).</p>
+<p>The pin <code>001df4f9</code> is the head of the open Gym PR #6846, which adds the looping detector. That branch split from Gym main at <code>d352586</code>. Main has 33 newer commits, and the branch adds 9 looping commits. Everything this PR's RL code needs (server names on rows, masked public config, the Hydra 1.4 floor) is already at <code>d352586</code>. Only [2/2] imports the looping code (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/rollouts/looping.py#L23"><code>LoopingAssessor</code></a>).
+Moving from #5432's <code>91666f9</code> to <code>d352586</code> needs no second version bump: the <a href="https://github.com/NVIDIA-NeMo/Gym/compare/91666f99091979a03d78b76558851f5bf1bbf43a...d35258613354b88333a5bbd9894b49aa20345c50">72 commits between them</a> only add custom-tool-call support to replay and change a timeout clock. They don't change how saved rows are matched.</p>
 
 <figure>
 <svg viewBox="0 0 940 210" role="img" aria-label="Gym commit graph and which PR needs which commit">
