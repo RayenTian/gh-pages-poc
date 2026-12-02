@@ -43,6 +43,7 @@ svg{max-width:100%;height:auto;display:block;margin:14px 0}
 svg .box{fill:var(--surface);stroke:var(--border);stroke-width:1.3}
 svg .boxr{fill:var(--surface);stroke:var(--red);stroke-width:1.8}
 svg .boxg{fill:var(--surface);stroke:var(--green);stroke-width:1.8}
+svg .boxo{fill:var(--surface);stroke:var(--orange);stroke-width:1.8}
 svg .t{fill:var(--text);font:12.5px ui-monospace,Menlo,monospace}
 svg .tb{fill:var(--text);font:bold 13px -apple-system,sans-serif}
 svg .d{fill:var(--dim);font:11.5px -apple-system,sans-serif}
@@ -87,9 +88,9 @@ svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace
   <dt>Before</dt>
   <dd>When an agent added a system message after the model's answer (Claude Code does this for token-budget updates), Gym refused to link the call to the earlier one. Every such call started over as a new root, so its saved tokens were never reused.</dd>
   <dt>This PR</dt>
-  <dd>Turns on Gym's <code>allow_system_suffix</code> for forest training on native vLLM, and adds an RL check: reuse the saved tokens only if the full prompt starts with the history exactly as rendered on its own. Otherwise, start a new root.</dd>
+  <dd>Turns on Gym's <code>allow_system_suffix</code> for forest training on native vLLM, and adds an RL check: reuse the saved tokens only if the full prompt starts with the history exactly as rendered on its own. Otherwise, start a new root, quietly.</dd>
   <dt>Status</dt>
-  <dd><span class="verdict good">The check is correct.</span> The review found no case where it reuses tokens it should not. <span class="verdict open">Not yet safe to merge:</span> the Gym version RL pins rejects the new key, so it waits for a Gym bump that has Gym #5771 (today bot PR <a href="https://github.com/NVIDIA-NeMo/RL/pull/5432">#5432</a>).</dd>
+  <dd><span class="verdict good">The reuse check is correct:</span> it never reuses tokens it should not. <span class="verdict open">Open:</span> it waits for a Gym bump that has Gym #5771 (C1, today bot PR <a href="https://github.com/NVIDIA-NeMo/RL/pull/5432">#5432</a>). The review also asks that a template which moves or drops the added system message be rejected with a clear error in both modes (C4, C5), not quietly rooted.</dd>
 </dl>
 </div>
 
@@ -99,7 +100,7 @@ svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace
 
 <p>Some chat templates move every system message to the top of the prompt. If a system message arrives after the answer, the template renders it <i>before</i> the history. Counting end-of-turn tokens then cuts in the wrong place: the system message is cut away and the history appears twice. The PR's fix is one comparison in <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/vllm/chat_server.py#L298-L307"><code>_render_chat_call</code></a>: does the full render start with the history render? Only <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/capture_context.py#L70-L75"><code>decide_capture_input</code></a> reads the answer, and only when the new messages include a system message.</p>
 
-<svg viewBox="0 0 940 540" role="img" aria-label="Same conversation, two templates: the check passes when the system message stays at the end and fails when the template moves it to the top">
+<svg viewBox="0 0 940 640" role="img" aria-label="Same conversation, two templates: the check passes when the system message stays at the end and fails when the template moves it to the top">
   <text class="hdr" x="14" y="22">One call, two chat templates · each word below is one token</text>
   <text class="d" x="14" y="42">BUDGET = the system message the agent added after the answer · END = end of turn · ▶ = the "assistant:" prompt</text>
 
@@ -110,7 +111,7 @@ svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace
   <text class="d" x="26" y="142">The splice swaps the saved tokens in, so training sees what the model really produced.</text>
 
   <!-- lane A -->
-  <rect class="boxg" x="14" y="166" width="448" height="360" rx="8"/>
+  <rect class="boxg" x="14" y="166" width="448" height="460" rx="8"/>
   <text class="tb" x="26" y="188">A · template keeps the system message at the end</text>
   <text class="t" x="26" y="214">full render</text>
   <text class="t" x="26" y="234">[TASK, answer, END, BUDGET, END, ▶]</text>
@@ -126,38 +127,34 @@ svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace
   <a href="https://github.com/NVIDIA-NeMo/Gym/blob/461f7e6cdc1182c372c6e6637a0b6ee087cc1854/nemo_gym/models/token_capture/sink.py#L423-L428"><text x="26" y="474">Gym sink.py L423-L428 (the gate)</text></a>
 
   <!-- lane B -->
-  <rect class="box" x="478" y="166" width="448" height="360" rx="8"/>
-  <text class="tb" x="490" y="188">B · template moves system messages to the top</text>
-  <text class="t" x="490" y="214">full render</text>
-  <text class="t" x="490" y="234">[BUDGET, END, TASK, answer, END, ▶]</text>
-  <rect class="boxr" x="490" y="252" width="206" height="262" rx="6"/>
-  <text class="r" x="500" y="272">no check</text>
-  <text class="t" x="500" y="294">cut after the 1st END,</text>
-  <text class="t" x="500" y="312">put saved tokens first:</text>
-  <text class="t" x="500" y="334">[TASK, ans, wer, END,</text>
-  <text class="t" x="500" y="352"> TASK, answer, END, ▶]</text>
-  <text class="r" x="500" y="376">BUDGET is gone,</text>
-  <text class="r" x="500" y="394">history twice</text>
-  <text class="d" x="500" y="438">Forest: this PR</text>
-  <text class="d" x="500" y="454">prevents it.</text>
-  <text class="r" x="500" y="478">Non-forest: still</text>
-  <text class="r" x="500" y="496">happens (C4)</text>
-  <rect class="boxg" x="708" y="252" width="206" height="262" rx="6"/>
-  <text class="g" x="718" y="272">with the check</text>
-  <text class="t" x="718" y="294">starts with</text>
-  <text class="t" x="718" y="312">[BUDGET, END, TASK],</text>
-  <text class="t" x="718" y="330">not the history</text>
-  <text class="o" x="718" y="352">→ don't reuse</text>
-  <text class="t" x="718" y="376">new root, full prompt:</text>
-  <text class="g" x="718" y="398">[BUDGET, END, TASK,</text>
-  <text class="g" x="718" y="416"> answer, END, ▶]</text>
-  <text class="d" x="718" y="440">correct prompt;</text>
-  <text class="d" x="718" y="456">no reuse this call</text>
-  <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/capture_context.py#L70-L75"><text x="718" y="484">capture_context.py</text></a>
-  <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/nemo_rl/models/generation/capture_context.py#L70-L75"><text x="718" y="500">L70-L75</text></a>
+  <rect class="box" x="478" y="166" width="448" height="460" rx="8"/>
+  <text class="tb" x="490" y="188">B · template moves the system message to the top</text>
+  <text class="d" x="490" y="206">(DeepSeek-R1-Distill does this; Nemotron-Nano-v2 drops it instead)</text>
+  <text class="t" x="490" y="232">full render</text>
+  <text class="t" x="490" y="252">[BUDGET, END, TASK, answer, END, ▶]</text>
+
+  <rect class="boxr" x="490" y="268" width="424" height="104" rx="6"/>
+  <text class="r" x="500" y="288">non-forest today: no check (C4)</text>
+  <text class="t" x="500" y="310">cut after the 1st END, saved tokens first:</text>
+  <text class="t" x="500" y="330">[TASK, ans, wer, END, TASK, answer, END, ▶]</text>
+  <text class="r" x="500" y="356">BUDGET is gone, history appears twice</text>
+
+  <rect class="boxo" x="490" y="382" width="424" height="112" rx="6"/>
+  <text class="o" x="500" y="402">forest, this PR: silent new root (C5)</text>
+  <text class="t" x="500" y="424">[BUDGET, END, TASK, answer, END, ▶]</text>
+  <text class="d" x="500" y="446">Matches what the model saw, but nobody is told the</text>
+  <text class="d" x="500" y="462">template moved the harness's message, and every</text>
+  <text class="d" x="500" y="478">budget update starts a new segment.</text>
+
+  <rect class="boxg" x="490" y="504" width="424" height="110" rx="6" stroke-dasharray="6 4"/>
+  <text class="g" x="500" y="524">review asks, both modes (proposed, not in PR)</text>
+  <text class="t" x="500" y="546">reject the call: HTTP 400</text>
+  <text class="t" x="500" y="566">code system_message_reordered</text>
+  <text class="d" x="500" y="588">"the chat template drops or moves a system</text>
+  <text class="d" x="500" y="604">message sent after the last answer"</text>
 </svg>
 
-<p>This is the PR's own test, <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/tests/unit/models/generation/test_vllm_chat_template_wiring.py#L1077-L1153"><code>test_system_suffix_checks_rendered_prefix_before_capture</code></a>, with its token ids written as words. The red box is the splice run on lane B's tokens with no check. The review ran it, and it gives exactly that result.</p>
+<p>Lane A and the red box use the PR's own test, <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da07a5ab0f31255/tests/unit/models/generation/test_vllm_chat_template_wiring.py#L1077-L1153"><code>test_system_suffix_checks_rendered_prefix_before_capture</code></a>, with token ids written as words. The review ran the red box's case on this PR and on its base, and both give exactly that prompt. The green dashed box is what the review asks for; it is not in the PR.</p>
 
 <h2>The change, as pseudocode</h2>
 <p class="pclbl">Render step, before (base <code>9a7640c</code>)</p>
@@ -201,16 +198,17 @@ def <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da0
 
 <h2>What the review checked, and what it asks for</h2>
 <p>The check matches what Gym #5771 asks of the serving side (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/461f7e6cdc1182c372c6e6637a0b6ee087cc1854/fern/versions/latest/pages/model-server/model-call-capture.mdx#L101">Gym doc</a>). Gym admits a call when every new message is a user, tool or system message. RL runs the check whenever a system message is among them, in any order. If the first <code>len(history)</code> tokens are unchanged, a moved system message would have to sit after the history, so the splice cannot cut it away. A template that renders the last answer differently once something follows it (Qwen3 with empty reasoning adds an empty think block only when the answer is last) fails the check and starts a new root. That is safe, and no worse than before.</p>
-<p>The asks are about landing, tests and docs, plus one older gap the check does not reach:</p>
+<p>The asks are about landing, tests and docs, plus what to do when the template and the harness disagree:</p>
 <ul>
 <li><b>C1 (blocking):</b> rebase onto main once a Gym bump with Gym #5771 lands. At the current pin an existing unit test fails, and forest runs on vLLM fail at Gym startup.</li>
 <li><b>C2:</b> add a test that checks when <code>allow_system_suffix</code> is set.</li>
 <li><b>C3:</b> fix the guide's last sentence. Users cannot "leave the gate disabled"; RL sets it.</li>
-<li><b>C4 (older bug, asked to fix here):</b> in <i>non-forest</i> capture, Gym links a call by the assistant text alone and sends a plain <code>token_in</code> admission, so this check never runs and the splice in the red box above really happens. A test run gives the red box's result, <code>[TASK, ans, wer, END, TASK, answer, END, ▶]</code>, on both this PR and its base. DeepSeek-R1-Distill's template moves a late system message to the top. Non-forest rollouts are one token chain and cannot start a new root, so the ask is to reject the call with a 400.</li>
+<li><b>C4 (both modes; older bug in non-forest):</b> when a system message follows the last answer, check where the template puts it and reject the call with a 400 (<code>system_message_reordered</code>) if it is dropped or moved before the history. The check renders a copy of the messages with plain markers in place of the content, through the same vLLM render, and compares marker positions in the text. It never decodes tokens. In non-forest mode this also fixes the red box, which happens today on both this PR and its base.</li>
+<li><b>C5 (forest):</b> keep this PR's new root only for templates that keep the system message after the history but render the history differently (Qwen3's empty think block). Fix the warning text, and document the rule in the guide.</li>
 </ul>
 <p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505474">C1 — nemo_gym.py:1429</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505485">C2 — nemo_gym.py:1433</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505492">C3 — context-compaction.md:100</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766663823">C4 — chat_server.py:262</a></p>
 
-<div class="hl"><b>So what.</b> With this PR, Claude Code's budget updates can keep reusing saved tokens whenever the template leaves the start of the prompt alone. When the template moves the system message, the call starts a new root instead of training on a prompt that lost the message. The one blocker is merge order: Gym bump first.</div>
+<div class="hl"><b>So what.</b> With this PR, Claude Code's budget updates keep reusing saved tokens whenever the template leaves the system message where the harness put it. When a template moves or drops it, the template and the harness disagree. The review asks RL to say so with a clear error in both modes, instead of quietly starting a new root (forest) or serving a broken prompt (non-forest today). The one merge blocker is still the Gym bump.</div>
 
 </div>
 </body>
