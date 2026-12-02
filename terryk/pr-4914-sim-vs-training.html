@@ -55,6 +55,15 @@ svg .num{fill:var(--orange);font:bold 13px -apple-system,sans-serif}
 svg .data{fill:var(--green);font:11.5px ui-monospace,Menlo,monospace}
 svg .data-o{fill:var(--orange);font:11.5px ui-monospace,Menlo,monospace}
 svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace,Menlo,monospace}
+.pc{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 4px}
+.pc .add{color:var(--green);font-weight:600}
+.pc .del{color:var(--red);text-decoration:line-through}
+.pc .cm{color:var(--dim)}
+.pc .who{color:var(--orange)}
+.pc a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.pclbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 0}
+.pcref{font-size:12.5px;color:var(--dim);margin:2px 0 10px}
 </style>
 <script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')
   document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
@@ -175,6 +184,75 @@ The vLLM engines, NeMo-Gym, the sampler and the data plane are the real ones. Th
 <tr><td>What still differs after that?</td><td>The vLLM engines never get new weights, so every step samples from the starting checkpoint. The train step's GPU time is a fixed number you choose (<code>train_time_s</code>), not a measurement.</td></tr>
 <tr><td>Which settings does it refuse?</td><td>Anything that needs a real trainer: PPO, checkpointing, on-policy distillation, refit-time quantization and more (<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/simulator.py#L206"><code>validate_simulator_config</code></a>). Setup stops before any engine starts.</td></tr>
 <tr><td>Why keep both runs?</td><td>The training run is the real thing. The simulator gives rollout timing (exposed generation, refit pauses) on only the vLLM GPUs, with the trainer's time set by hand.</td></tr>
+</table>
+
+
+<h2>The code, as pseudocode: what the PR adds and how it is chosen</h2>
+<p>The PR adds two stand-in classes and one function: <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/simulator.py#L392"><code>NoOpTrainer</code></a> (a plain object that only
+sets up the data plane and answers metrics calls),
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/simulator.py#L355"><code>NoOpWeightSynchronizer</code></a> (a refit that sleeps) and
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/simulator.py#L321"><code>simulate_train_step</code></a> (the hold). There is no mock policy worker and no CPU Ray cluster:
+no train cluster is built at all. Green lines are new in this PR.</p>
+<p class="pclbl">Setup, once</p>
+<pre class="pc"><span class="who"># driver process, once at startup: setup_single_controller()</span>
+<span class="add"><a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/simulator.py#L206">validate_simulator_config</a>(cfg, sim)                     <span class="cm"># refuse PPO, checkpointing, OPD, ... before any GPU work</span></span>
+<span class="add">no_op = sim is not None and sim.<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L1424">uses_no_op_trainer</a>      <span class="cm"># the one switch; mode is decided here</span></span>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L2030">if no_op</a>:
+<span class="add">    infer = <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L522">_build_inference_only_cluster</a>(cfg)          <span class="cm"># vLLM GPUs only; no train cluster at all</span></span>
+else:
+    train, infer = <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L589">_build_clusters</a>(cfg)                 <span class="cm"># training: train GPUs + vLLM GPUs</span>
+<span class="add">trainer = <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/simulator.py#L392">NoOpTrainer</a>(dp_cfg, policy_cfg) <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L2201-L2203">if no_op</a> \    <span class="cm"># plain object, no Ray workers, no GPU</span></span>
+          else <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L923">TQPolicy</a>(...)                            <span class="cm"># Megatron workers on the train GPUs</span>
+<span class="add">sync = <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/simulator.py#L355">NoOpWeightSynchronizer</a>(refit_time_s) <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L2417-L2425">if no_op</a> \  <span class="cm"># sleeps; moves no weights</span></span>
+       else <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L2425">create_weight_synchronizer</a>(...)
+<span class="add">SingleControllerActor(trainer, sync, <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L3002">simulator=sim</a>)     <span class="cm"># the controller checks sim again, below</span></span></pre>
+<p class="pclbl">Train pump, one step</p>
+<pre class="pc"><span class="who"># controller: _train_pump(), async loop (rollout pump runs beside it)</span>
+<span class="add"><a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L2858-L2860">no_op</a> = self._simulator is not None and self._simulator.uses_no_op_trainer</span>
+for chunk in groups_of_this_step:                                                 <span class="cm"># arrive as rollouts finish</span>
+    <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L3223">if not no_op</a>: await to_thread(trainer.get_logprobs_from_meta, chunk)          <span class="cm"># check 1: GPU forward</span>
+    <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L3262">if no_op</a>: valid = False                                                       <span class="cm"># check 2: skip advantages</span>
+    else:     chunk, valid = await self.<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L5501">_advantage_stage</a>(chunk)
+    if train_step and <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L3329">not no_op</a>: trainer.train_microbatches_from_meta(chunk)      <span class="cm"># check 3</span>
+if <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L3633">not no_op</a> and not step_open: raise RuntimeError(&quot;empty batch&quot;)                 <span class="cm"># check 4</span>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L3649">if no_op</a>:                                                                         <span class="cm"># check 5</span>
+<span class="add">    held, skipped = await <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/simulator.py#L321">simulate_train_step</a>(train_time_s, rollouts_idle)        <span class="cm"># sleep, poll every 50 ms</span></span>
+else:
+    metrics = await to_thread(trainer.finish_train_step)                          <span class="cm"># optimizer step on the GPUs</span>
+await self._sync_weights()                                                        <span class="cm"># same pause/resume; the no-op sync sleeps refit_time_s</span>
+<span class="add"><a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L3924">if no_op</a>: metrics |= {simulated_train_time_s: held, ..._idle_skipped_s: skipped}  <span class="cm"># check 6</span></span></pre>
+<p class="pcref">Real code: <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller_utils/setup.py#L1396"><code>setup_single_controller</code></a>,
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L2805"><code>_train_pump</code></a>. <code>NoOpTrainer</code> skips the logprob and advantage steps, so the
+controller has to: six <code>no_op</code> checks in the pump, one in the
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/algorithms/single_controller.py#L4355">refit watchdog</a>, five in setup.</p>
+
+<h2>A drop-in stand-in instead (proposed, not in the PR)</h2>
+<p>Nothing below is implemented. If <code>NoOpTrainer</code> answered every trainer call itself, the controller would not need to
+know it is a simulation. An earlier version of this PR was close to this: its stand-in copied
+<code>generation_logprobs</code>, and the pump had two small hooks (the hold and its metrics). The checks came in when the review asked to skip the trainer-side
+steps.</p>
+<p class="pclbl">Proposed: one interface, chosen once</p>
+<pre class="pc"><span class="who"># driver: choose the class once (or read a class path from the config)</span>
+TrainerCls = NoOpTrainer if sim else TQPolicy                                  <span class="cm"># the only simulator check left in setup</span>
+trainer = TrainerCls(...)                                                      <span class="cm"># both subclass one Trainer ABC</span>
+<span class="who"># NoOpTrainer implements every method the controller calls (about 24)</span>
+<span class="add">class NoOpTrainer(Trainer):                                                    <span class="cm"># a missing method fails when it is built</span></span>
+<span class="add">    def get_logprobs_from_meta(meta): copy generation_logprobs -&gt; prev_logprobs</span>
+<span class="add">    def train_microbatches_from_meta(meta): pass</span>
+<span class="add">    def finish_train_step(): hold train_time_s, stop early if rollouts_idle()  <span class="cm"># the hold moves here</span></span>
+<span class="add">    def offload_to_cpu() / prepare_for_training() / ...: pass</span>
+<span class="who"># controller: _train_pump() with no simulator checks</span>
+for chunk in groups_of_this_step:
+    await to_thread(trainer.get_logprobs_from_meta, chunk)
+    chunk, valid = await self._advantage_stage(chunk)                          <span class="cm"># runs in both, as in training</span>
+    trainer.train_microbatches_from_meta(chunk)
+metrics = await to_thread(trainer.finish_train_step)                           <span class="cm"># held/skipped come back as metrics</span>
+<span class="del">if no_op: ...                                                                  <span class="cm"># checks 1-6 and the watchdog check go away</span></span></pre>
+<table>
+<tr><th>Option</th><th>What it costs</th><th>Verdict</th></tr>
+<tr><td>This PR: stand-in classes plus <code>if no_op</code> checks</td><td>Every new trainer step needs a new check in the pump.</td><td>Works, but spreads the mode through the controller.</td></tr>
+<tr><td>No-op Megatron workers on a CPU Ray cluster</td><td>The cluster part already exists: <a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/distributed/virtual_cluster.py#L933"><code>RayVirtualCluster(use_gpus=False)</code></a> gives CPU-only bundles. The catch is the workers: <code>TQPolicy</code> reads the workers' replies (<a href="https://github.com/NVIDIA-NeMo/RL/blob/daee763600a532a7492ce17b94e1f6b1a3a6e2e1/nemo_rl/models/policy/tq_policy.py#L849-L870"><code>finish_train_step</code></a> calls <code>r.get(...)</code> on each). A worker that returns nothing crashes the driver, so each method still needs a fake reply, once per backend (Megatron and Automodel).</td><td>Not recommended: it still needs a fake reply per method, one layer deeper and once per backend.</td></tr>
+<tr><td>Drop-in trainer behind one ABC</td><td>Write ~24 small methods once. The advantage step keeps running, which a real run also pays for on the same loop.</td><td>Recommended. A plain <code>if</code> in setup is enough to pick it; a class-path config key adds little, since <code>policy.worker_extension_cls_fqn</code> already swaps the worker class (still GPU actors), not the trainer.</td></tr>
 </table>
 
 <div class="hl"><b>So what.</b> Generation, Gym, the sampler and the data plane are real, so rollout-side timing is meaningful. The trainer side is two timers. The simulator's own settings (<code>num_steps</code>, <code>num_nodes</code>) are applied on top of the recipe. The next page shows that <code>num_nodes</code> is applied too late, so values the recipe computes from the node count keep the old count.</div>
