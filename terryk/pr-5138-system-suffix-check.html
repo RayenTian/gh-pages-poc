@@ -135,10 +135,10 @@ svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace
   <text class="t" x="500" y="292">+ [10,31,2,7]</text>
   <text class="r" x="500" y="318">99 is gone,</text>
   <text class="r" x="500" y="336">history twice</text>
-  <text class="d" x="500" y="362">What this PR</text>
-  <text class="d" x="500" y="378">prevents. Never</text>
-  <text class="d" x="500" y="394">shipped: the gate</text>
-  <text class="d" x="500" y="410">was off before.</text>
+  <text class="d" x="500" y="362">Forest: this PR</text>
+  <text class="d" x="500" y="378">prevents it.</text>
+  <text class="r" x="500" y="400">Non-forest: still</text>
+  <text class="r" x="500" y="418">happens (C4)</text>
   <rect class="boxg" x="704" y="212" width="210" height="226" rx="6"/>
   <text class="g" x="714" y="232">with the check</text>
   <text class="t" x="714" y="254">full[:3] = [99,2,10]</text>
@@ -196,13 +196,14 @@ def <a href="https://github.com/NVIDIA-NeMo/RL/blob/439d37b0ee9467d48a5c1f9c3da0
 
 <h2>What the review checked, and what it asks for</h2>
 <p>The check matches what Gym #5771 asks of the serving side (<a href="https://github.com/NVIDIA-NeMo/Gym/blob/461f7e6cdc1182c372c6e6637a0b6ee087cc1854/fern/versions/latest/pages/model-server/model-call-capture.mdx#L101">Gym doc</a>). Gym admits a call when every new message is a user, tool or system message. RL runs the check whenever a system message is among them, in any order. If the first <code>len(history)</code> tokens are unchanged, a moved system message would have to sit after the history, so the splice cannot cut it away. A template that renders the last answer differently once something follows it (Qwen3 with empty reasoning adds an empty think block only when the answer is last) fails the check and starts a new root. That is safe, and no worse than before.</p>
-<p>The asks are about landing, tests and docs, not the check:</p>
+<p>The asks are about landing, tests and docs, plus one older gap the check does not reach:</p>
 <ul>
 <li><b>C1 (blocking):</b> rebase onto main once a Gym bump with Gym #5771 lands. At the current pin an existing unit test fails, and forest runs on vLLM fail at Gym startup.</li>
 <li><b>C2:</b> add a test that checks when <code>allow_system_suffix</code> is set.</li>
 <li><b>C3:</b> fix the guide's last sentence. Users cannot "leave the gate disabled"; RL sets it.</li>
+<li><b>C4 (older bug, asked to fix here):</b> in <i>non-forest</i> capture, Gym links a call by the assistant text alone and sends a plain <code>token_in</code> admission, so this check never runs and the splice in the red box above really happens. A test run gives <code>[10, 77, 31, 2, 10, 31, 2, 7]</code> on both this PR and its base. DeepSeek-R1-Distill's template moves a late system message to the top. Non-forest rollouts are one token chain and cannot start a new root, so the ask is to reject the call with a 400.</li>
 </ul>
-<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505474">C1 — nemo_gym.py:1429</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505485">C2 — nemo_gym.py:1433</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505492">C3 — context-compaction.md:100</a></p>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505474">C1 — nemo_gym.py:1429</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505485">C2 — nemo_gym.py:1433</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766505492">C3 — context-compaction.md:100</a> <a href="https://github.com/NVIDIA-NeMo/RL/pull/5138#discussion_r4766663823">C4 — chat_server.py:262</a></p>
 
 <div class="hl"><b>So what.</b> With this PR, Claude Code's budget updates can keep reusing saved tokens whenever the template leaves the start of the prompt alone. When the template moves the system message, the call starts a new root instead of training on a prompt that lost the message. The one blocker is merge order: Gym bump first.</div>
 
