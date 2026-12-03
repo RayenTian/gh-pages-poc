@@ -1,24 +1,20 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SingleController post-rollout pump for MOPD teacher scoring and PPO privilege</title>
-<style>
-:root{color-scheme:light dark;--bg:#fff;--text:#1f2328;--border:#c8d0d9;--panel:#f6f8fa;--accent:#0969da}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--text:#e6edf3;--border:#30363d;--panel:#161b22;--accent:#79b8ff}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 system-ui,sans-serif}
-main{max-width:980px;margin:auto;padding:48px 22px 80px}h1,h2,h3{line-height:1.25}h1{font-size:clamp(1.9rem,4vw,2.6rem);letter-spacing:-.035em}h2{margin-top:2.4rem;border-bottom:1px solid var(--border);padding-bottom:.4rem}
-a{color:var(--accent)}nav{display:flex;gap:1em;flex-wrap:wrap}pre,code{background:var(--panel);border-radius:4px}code{padding:.1em .25em;overflow-wrap:anywhere}pre{padding:1em;overflow:auto}pre code{padding:0}.table{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:.6em;border-bottom:1px solid var(--border)}th{background:var(--panel)}li+li{margin-top:.45em}
-</style></head>
-<body><main>
-<h1>SingleController post-rollout pump for MOPD teacher scoring and PPO privilege</h1>
-<nav aria-label="Sections"><a href="#objective">Objective</a><a href="#structures">Data structures</a><a href="#flow">Execution flow</a><a href="#lifecycle">Correctness and lifecycle</a><a href="#validation">Validation</a></nav>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SingleController post-rollout pump for MOPD teacher scoring and PPO privilege</title><meta name="description" content="Proposed replay slot states, processor scheduling, checkpoint behavior, and validation for the SingleController post-rollout pump."><style>
+:root{color-scheme:dark;--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#9ba6b3;--accent:#79b8ff;--green:#56d384;--orange:#e3b341}
+:root[data-theme="light"]{color-scheme:light;--bg:#fff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#c8d0d9;--text:#1f2328;--dim:#59636e;--accent:#0969da;--green:#16743a;--orange:#875d00}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:20px}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}.wrap{max-width:980px;margin:auto;padding:58px 22px 60px}h1{font-size:clamp(26px,4vw,36px);line-height:1.35;letter-spacing:-.02em;margin:0 0 12px}h2{font-size:22px;margin:36px 0 14px}h3{font-size:15px;margin:20px 0 8px}p{margin:9px 0}a{color:var(--accent);text-underline-offset:3px}button{font:inherit;cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}code{font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--surface2);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}.sub,.note,footer{color:var(--dim);font-size:13px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent)}.status{border:1px solid var(--orange);border-left:4px solid var(--orange);border-radius:8px;padding:13px 16px;background:var(--surface);margin:18px 0}.status strong{color:var(--orange)}.chain{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 7px}.chain a,.chain .here{border:1px solid var(--border);border-radius:20px;padding:5px 11px;font-size:12px;text-decoration:none;background:var(--surface)}.chain .here{border-color:var(--accent);color:var(--accent);font-weight:700}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}.stat{padding:12px;border:1px solid var(--border);background:var(--surface);border-radius:8px}.stat strong{display:block;font:700 23px/1.4 ui-monospace,monospace}.stat span{font-size:12px;color:var(--dim)}.figure{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:12px;overflow:auto}.figure svg{display:block;width:100%;min-width:700px;height:auto}.figure text{fill:var(--text);font:13px sans-serif}.figure .dim{fill:var(--dim);font-size:11px}.figure .label{font-size:15px;font-weight:700}.figure rect{fill:var(--surface2);stroke:var(--border)}.figure .ready{stroke:var(--green);stroke-width:2}.figure .readytext{fill:var(--green)}.figure .arrow{stroke:var(--dim);stroke-width:1.5;fill:none;marker-end:url(#arrow)}.figure a text{text-decoration:underline;fill:var(--accent)}.figure .marker{fill:var(--dim)}.legend{font-size:12px;color:var(--dim);margin:8px 3px 0}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--border);padding:10px 9px;vertical-align:top;text-align:left}th{color:var(--dim);font-weight:600}td:first-child{white-space:nowrap}tr.milestone td{background:var(--surface);font-weight:600}.controls{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.controls button,#theme-toggle{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px}.controls button:hover{border-color:var(--accent)}#theme-toggle{position:fixed;top:12px;right:14px;z-index:10;font-size:12px;border-radius:20px}.card{border:1px solid var(--border);border-radius:10px;background:var(--surface);margin:12px 0;scroll-margin-top:20px}.card[open]{border-color:var(--accent)}summary{cursor:pointer;padding:16px 18px;list-style:none;display:grid;grid-template-columns:48px 1fr 20px;align-items:start;gap:10px}summary::-webkit-details-marker{display:none}summary::after{content:"＋";color:var(--dim)}details[open]>summary::after{content:"−"}.num{font:700 18px/1.5 ui-monospace,monospace;color:var(--accent)}.card-title{font-size:16px;font-weight:700;line-height:1.5}.card-meta{display:block;color:var(--dim);font-size:12px;margin-top:5px;font-weight:400}.body{padding:0 20px 20px 76px}.commit-title{font:12px/1.65 ui-monospace,monospace;overflow-wrap:anywhere;border-bottom:1px solid var(--border);padding-bottom:12px;color:var(--accent)}ul,ol{padding-left:22px;margin:8px 0}li{margin:5px 0}.refs{border-top:1px solid var(--border);margin-top:16px;padding-top:10px;font-size:12px}.refs a{display:block;overflow-wrap:anywhere;margin:4px 0}.callout{background:var(--surface);border-left:3px solid var(--accent);padding:12px 16px;margin:15px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{border:1px solid var(--border);border-radius:9px;padding:5px 16px 14px;background:var(--surface)}footer{border-top:1px solid var(--border);margin-top:30px;padding-top:14px}@media(max-width:650px){.wrap{padding:58px 16px 40px}.stats{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}summary{padding:14px 12px;grid-template-columns:34px 1fr 18px;gap:7px}.body{padding:0 16px 18px}.card-title{font-size:15px}.card-meta{font-size:11px}table{min-width:620px}}
+@media print{ :root,:root[data-theme="light"]{color-scheme:light;--bg:#fff;--surface:#fff;--surface2:#f1f1f1;--border:#aaa;--text:#111;--dim:#444;--accent:#064f90;--green:#126530;--orange:#765400}html{scroll-behavior:auto}.wrap{max-width:none;padding:0;font-size:11pt}#theme-toggle,.controls,.chain{display:none}.stats{gap:6px}.figure svg{min-width:0}.figure,.scroll{overflow:visible}table{min-width:0;font-size:9pt}.two{display:block}.panel{margin:10px 0}.card{break-inside:auto}summary{break-after:avoid}.body{padding-left:20px}.card[open]{border-color:var(--border)}a{color:inherit}h2,h3{break-after:avoid} }
+.figure .opt{stroke-dasharray:5 4}
+pre{background:var(--surface2);border-radius:6px;padding:12px;overflow:auto}pre code{padding:0}</style><script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')document.documentElement.dataset.theme='light';}catch(e){}})();</script></head><body>
+<button id="theme-toggle" type="button" aria-label="Toggle light/dark theme">Toggle theme</button><main class="wrap">
+<p class="eyebrow">SINGLECONTROLLER · IMPLEMENTATION PLAN</p><h1>SingleController post-rollout pump<br>for MOPD teacher scoring and PPO privilege</h1>
+<p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL">NVIDIA-NeMo/RL</a> · Design baseline <a href="https://github.com/NVIDIA-NeMo/RL/commit/f24e44a7dcac984525e615a9381793804ddeb909"><code>f24e44a7dc</code></a></p><div class="status"><strong>Proposal.</strong> Rollout can hand off a group as soon as its rows are written. Training can select it once the required scoring or prefix preparation finishes.</div><nav class="chain" aria-label="Sections"><a href="#objective">Objective</a><a href="#structures">Data structures</a><a href="#flow">Execution flow</a><a href="#lifecycle">Correctness and lifecycle</a><a href="#validation">Validation</a></nav>
 <h2 id="objective">1. Objective</h2>
 <p>Allow rollout generation to continue once the replay buffer owns a completed group, while keeping the group unavailable to training until all required fields are present.</p>
 <p>Consider group A with one rollout slot, two replay slots, and a slow teacher. Once A’s rows are in TQ, <code>commit()</code> hands A to the buffer and returns. The rollout slot can start group B while the teacher scores A. A continues to occupy its replay slot. The sampler can select A only after the teacher finishes and the buffer publishes the resulting metadata.</p>
 <p>This gives callers two distinct guarantees:</p>
 <ul><li>A successful <code>commit()</code> means the replay buffer owns the group and its cleanup.</li><li><code>slot.state == GroupState.READY</code> means training may select the group.</li></ul>
+<div class="figure"><svg viewBox="0 0 870 100" role="img" aria-label="A reserved group becomes rollout written after commit hands off the rows, then ready after its final metadata is published."><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="marker"/></marker></defs><rect x="8" y="15" width="195" height="68" rx="8"/><text class="label" text-anchor="middle" x="105.5" y="44">RESERVED</text><text class="dim" text-anchor="middle" x="105.5" y="66">Slot allocated</text><rect x="310" y="15" width="240" height="68" rx="8"/><text class="label" text-anchor="middle" x="430.0" y="44">ROLLOUT_WRITTEN</text><text class="dim" text-anchor="middle" x="430.0" y="66">Rows owned by the buffer</text><rect x="650" y="15" width="205" height="68" rx="8" class="ready"/><text class="label" text-anchor="middle" x="752.5" y="44">READY</text><text class="dim" text-anchor="middle" x="752.5" y="66">Sampler can select A</text><path class="arrow" d="M210 49 H300"/><path class="arrow" d="M557 49 H640"/></svg></div>
 <h2 id="structures">2. Data structures</h2>
 <p>Add two types in the module that defines <code>TQReplayBuffer</code>.</p>
 <pre><code>class GroupState(Enum):
@@ -33,7 +29,7 @@ class ReplaySlot:
     meta: KVBatchMeta | None = None
     post_rollout_work_available: bool = False
     extra_env_info: dict[str, Any] | None = None</code></pre>
-<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
 <tr><td><code>state</code></td><td><code>RESERVED</code> means a slot has been allocated. <code>ROLLOUT_WRITTEN</code> means the buffer owns the canonical rollout rows. <code>READY</code> means all training fields are available.</td></tr>
 <tr><td><code>meta</code></td><td>Initially holds the rollout metadata. On successful completion, the buffer replaces it with the metadata returned by the processor.</td></tr>
 <tr><td><code>post_rollout_work_available</code></td><td>True while a processor can claim the group. Claiming clears the flag immediately, even if inference takes several more seconds.</td></tr>
@@ -43,34 +39,38 @@ class ReplaySlot:
 <p>Move the processor registry from <code>TQReplayBuffer._post_write_enrichers</code> to <code>SingleController._post_rollout_processors</code>. Add <code>register_post_rollout_processor(fn)</code> and preserve registration order and the existing asynchronous <code>enrich(meta, extra_env_info)</code> signature. After registration, configure the buffer with <code>post_rollout_enabled = bool(self._post_rollout_processors)</code>.</p>
 <p><code>claim_post_rollout()</code> returns <code>(group_id, meta, extra_env_info)</code> or <code>None</code>. The design requires no FIFO, claim set, wake-up event, or additional work-item class. <code>KVBatchMeta</code> keeps its existing format.</p>
 <h2 id="flow">3. Execution flow</h2>
-<h3>Register processors at startup</h3>
-<div class="table"><table><thead><tr><th>Configuration</th><th>Registered processor</th><th>When the group becomes <code>READY</code></th></tr></thead><tbody>
+<div class="controls"><button type="button" id="expand-all">Expand all</button><button type="button" id="collapse-all">Collapse all</button><button type="button" id="print-plan">Print / export PDF</button></div><details class="card" id="flow-1" open><summary><span class="num">01</span><span class="card-title">Register processors at startup</span></summary><div class="body">
+<div class="scroll"><table><thead><tr><th>Configuration</th><th>Registered processor</th><th>When the group becomes <code>READY</code></th></tr></thead><tbody>
 <tr><td>Standard GRPO or PPO</td><td>None</td><td>Inside <code>commit()</code>, after the rollout rows are written</td></tr>
 <tr><td>MOPD</td><td><code>TQTeacherLogprobCoordinator.enrich</code></td><td>After teacher inference writes its outputs</td></tr>
 <tr><td>PPO with privileged value</td><td><code>PrivilegePrefixStore.enrich</code></td><td>After the reference prefix is cached and the row tags identify it</td></tr>
 </tbody></table></div>
 <p>If at least one processor is registered, <code>_run_pumps()</code> starts and supervises one long-lived <code>_post_rollout_pump()</code> alongside the rollout and train pumps. The controller owns the pump. The pump calls the buffer to claim and complete work.</p>
 <p>For PPO, only reference-prefix preparation moves. The train pump still selects the training batch before critic inference, preserving the critic-weight version used to compute advantages.</p>
-<h3>Submit a group</h3><ol>
+</div></details>
+<details class="card" id="flow-2"><summary><span class="num">02</span><span class="card-title">Submit a group</span></summary><div class="body"><ol>
 <li><code>reserve()</code> creates a <code>ReplaySlot</code> in <code>RESERVED</code>.</li>
 <li>In the ordinary path, <code>commit()</code> writes the rollout rows to TQ. In the token-capture path, <code>commit_finalized()</code> validates and adopts rows already written by the finalizer.</li>
 <li>Both paths record the metadata, applicable weight versions, and staging keys, then set the slot to <code>ROLLOUT_WRITTEN</code>.</li>
 <li>If post-processing is disabled, the buffer calls <code>_mark_ready(group_id, meta)</code> and returns. Otherwise it stores <code>extra_env_info</code>, sets <code>post_rollout_work_available = True</code>, and returns.</li></ol>
 <p>The submitting path owns rollback until handoff succeeds. After handoff, the replay buffer owns the rows and replay-capacity permit. Token capture continues to obtain teacher routing information and privileged prompt context through <code>_finalized_env_info()</code>.</p>
-<h3>Claim and process a group</h3>
+</div></details>
+<details class="card" id="flow-3"><summary><span class="num">03</span><span class="card-title">Claim and process a group</span></summary><div class="body">
 <p><code>claim_post_rollout()</code> scans live slots for the first group satisfying:</p>
 <pre><code>slot.state is GroupState.ROLLOUT_WRITTEN and slot.post_rollout_work_available</code></pre>
 <p>It captures the group ID, metadata, and environment context, clears <code>post_rollout_work_available</code>, and sets <code>slot.extra_env_info = None</code>. The processor task retains the original context. The scan and claim run without an <code>await</code>, so the same work cannot be claimed twice.</p>
 <p>The long-lived pump creates one short-lived asyncio task per claimed group and supervises those tasks with <code>asyncio.TaskGroup</code>. This lets teacher B make progress while teacher A is busy. The existing coordinator continues to serialize calls to the same physical teacher. Replay capacity bounds the number of groups in flight. When no group is claimable, the pump waits 5 ms before trying again, matching the existing train-pump polling interval.</p>
 <p>Each task passes the metadata returned by one registered processor to the next. Once all processors succeed, it calls <code>buffer.complete_post_rollout(group_id, final_meta)</code>.</p>
-<h3>Publish the result</h3>
+</div></details>
+<details class="card" id="flow-4"><summary><span class="num">04</span><span class="card-title">Publish the result</span></summary><div class="body">
 <p>Both immediate and asynchronous completion share <code>_mark_ready()</code>. It looks up the slot again by <code>group_id</code>, validates its state, stores <code>final_meta</code>, and only then sets <code>state = READY</code>. Looking up the group again matters because other slots may have been removed during inference. Duplicate completion and unknown group IDs are errors.</p>
-<div class="table"><table><thead><tr><th>Group A</th><th><code>state</code></th><th><code>post_rollout_work_available</code></th><th>Selectable for training</th></tr></thead><tbody>
+<div class="scroll"><table><thead><tr><th>Group A</th><th><code>state</code></th><th><code>post_rollout_work_available</code></th><th>Selectable for training</th></tr></thead><tbody>
 <tr><td>Slot reserved</td><td><code>RESERVED</code></td><td>False</td><td>No</td></tr>
 <tr><td>Rows written, waiting for claim</td><td><code>ROLLOUT_WRITTEN</code></td><td>True</td><td>No</td></tr>
 <tr><td>Claimed, processor running</td><td><code>ROLLOUT_WRITTEN</code></td><td>False</td><td>No</td></tr>
 <tr><td>Final metadata published</td><td><code>READY</code></td><td>False</td><td>Yes</td></tr>
 </tbody></table></div>
+</div></details>
 <h2 id="lifecycle">4. Correctness and lifecycle</h2><ul>
 <li><strong>MOPD and full vocabulary.</strong> Reuse the existing coordinator’s routing, physical-teacher locks, padding cleanup, and cancellation handling. Publish the metadata <strong>returned by <code>enrich()</code></strong>. Sampled-token MOPD needs teacher logprobs. Full-vocabulary logits mode also needs the logits field. Hidden-state mode needs both the hidden states and the per-row teacher index used to select the correct LM head. Tensor payloads remain in TQ.</li>
 <li><strong>PPO privilege.</strong> Preserve one cached prefix per prompt and one reference per group. Coalesce simultaneous cache misses for the same prompt. If prefix creation succeeds but the group fails before publication, release that group’s reference while preserving references held by other groups.</li>
@@ -85,7 +85,7 @@ class ReplaySlot:
 <p>Pause a fake teacher or privilege builder after group A is claimed. With one rollout slot and two replay slots, verify all three observations at the same time: A’s submission has returned, B has started, and the sampler cannot select A. Release the processor and verify that A becomes selectable exactly once. Repeat through ordinary commit and finalizer commit. With replay capacity reduced to one, verify that B waits.</p>
 <p>Also cover duplicate claims, unchanged delivery of <code>None</code> and <code>{}</code>, direct publication without processors, concurrency across physical teachers, serialization for shared teachers, both full-vocabulary payloads, shared privilege prefixes, and reference cleanup. Exercise EOF, failure, cancellation, and checkpoint at both boundaries: before claim and after claim but before completion.</p>
 <h3>Five 100-step training runs</h3>
-<div class="table"><table><thead><tr><th>Run</th><th>Required runtime evidence</th></tr></thead><tbody>
+<div class="scroll"><table><thead><tr><th>Run</th><th>Required runtime evidence</th></tr></thead><tbody>
 <tr><td>Standard PPO</td><td>No post-rollout pump starts. Groups become ready inside commit. Both policy and critic complete optimizer updates.</td></tr>
 <tr><td>Privileged PPO</td><td>The pump runs prefix preparation. Published rows carry the expected prefix tags, and the critic reads the matching prefix.</td></tr>
 <tr><td>Standard MOPD</td><td>Ordinary <code>commit()</code> hands off the group. An independent task runs teacher scoring. The sampler receives teacher logprobs.</td></tr>
@@ -93,4 +93,20 @@ class ReplaySlot:
 <tr><td>MOPD with token capture</td><td>Trace the same group through <code>commit_finalized()</code>, claim, teacher routing, scoring, publication, and training consumption. Verify cleanup of canonical rows and staging keys.</td></tr>
 </tbody></table></div>
 <p>Run each recipe’s <code>check_metrics</code> after 100 optimizer steps. Use group-level events to verify that the intended execution path ran, and training metrics to assess numerical regressions.</p>
-</main></body></html>
+<footer>Implementation proposal for NVIDIA-NeMo/RL · <a href="../index.html">Page index</a></footer>
+</main><script>
+(function(){
+const cards=Array.from(document.querySelectorAll('details.card'));
+const theme=document.getElementById('theme-toggle');
+function label(){theme.textContent=document.documentElement.dataset.theme==='light'?'Dark mode':'Light mode';}
+theme.addEventListener('click',function(){const light=document.documentElement.dataset.theme!=='light';if(light){document.documentElement.dataset.theme='light';}else{delete document.documentElement.dataset.theme;}try{localStorage.setItem('gh-pages-theme',light?'light':'dark');}catch(e){}label();});label();
+document.getElementById('expand-all').addEventListener('click',()=>cards.forEach(c=>c.open=true));
+document.getElementById('collapse-all').addEventListener('click',()=>cards.forEach(c=>c.open=false));
+let printState=null;
+window.addEventListener('beforeprint',()=>{if(printState===null)printState=cards.map(c=>c.open);cards.forEach(c=>c.open=true);});
+window.addEventListener('afterprint',()=>{if(printState){cards.forEach((c,i)=>c.open=printState[i]);printState=null;}});
+document.getElementById('print-plan').addEventListener('click',()=>window.print());
+function revealHash(){const target=document.getElementById(location.hash.slice(1));if(target&&target.matches('details.card')){target.open=true;requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));}}
+window.addEventListener('hashchange',revealHash);revealHash();
+})();
+</script></body></html>
