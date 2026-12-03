@@ -154,6 +154,8 @@ Earlier page on #4968 alone: <a href="https://terrykong.github.io/gh-pages-poc/t
 <tr><td>Example rule <code>evaluation_completed: false</code></td><td>Gym's SWE-bench server <a href="https://github.com/NVIDIA-NeMo/Gym/blob/9e2e5d0ad0d1723acef1b63beb28292da16f7c5b/resources_servers/swebench/app.py#L567-L621">already masks</a> real verifier errors with <code>verifier_error</code>. It leaves "patch did not apply" unmasked on purpose, as a real model failure. The rule masks those too, and under <code>exclude_infra</code> they leave the baseline.</td><td class="n">Drop the example</td></tr>
 <tr><td>Docs and docstrings</td><td>Main's default changed from <code>include</code> to <code>exclude_infra</code>.</td><td class="n">Stale: <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/docs/guides/single-controller.md#L198">guide L198</a>, two docstrings, PR body</td></tr>
 </table>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4422#discussion_r4778708357">C5 · review comment — single-controller.md:190 (example rule)</a></p>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4422#discussion_r4778708334">C3 · review comment — single-controller.md:198 (stale docs)</a></p>
 <p><b>Merge conflicts.</b> #4422 conflicts with main in 7 files. Only 3 come from #4968: <code>setup.py</code> and <code>rollout_manager.py</code> (both PRs add a <code>RolloutManager</code> argument on the same lines), and <code>test_setup.py</code>. The other 4 come from later main commits (#5433, #4959, …). When resolving <code>test_setup.py</code>, keep main's fixture, which patches <code>validate_policy_failure_kinds</code>.</p>
 
 <h2>What would fix it — proposed, not in the PR</h2>
@@ -169,7 +171,7 @@ env_flag    = mask_sample &amp; has_tokens</pre>
 placeholder = rows - has_tokens.sum()
 env_flag    = mask_sample &amp; has_tokens                    <span class="cm"># C is counted again</span>
 <span class="add">infra_rows  = has_tokens &amp; (sample_mask == 0) &amp; env_flag</span>  <span class="cm"># new: masking/infra_failure_rows</span></pre>
-
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4422#discussion_r4778708319">C1 · review comment — masking_stats.py:128</a></p>
 <p><b>2. Let a rule say what kind of failure it stands for.</b> Then <code>grpo.policy_failure_kinds</code> applies to rule hits like to any Gym mask.</p>
 <p class="pclbl">rule match, the fix</p><pre class="pc"><span class="who"># rollout manager, converting Gym results (proposed, not in the PR)</span>
 if matched:
@@ -178,7 +180,7 @@ if matched:
 <span class="add">        extras.failure_kind = rule.failure_kind</span>            <span class="cm"># e.g. agent_limit → C still votes</span>
 <span class="who"># setup</span>
 <span class="add"><a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/environments/nemo_gym.py#L4276">validate_policy_failure_kinds</a>(shards, rule kinds)</span>          <span class="cm"># misspelled kind stops at setup</span></pre>
-
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4422#discussion_r4778708328">C2 · review comment — rollout_manager.py:2081</a></p>
 
 <div class="warn"><b>So what.</b> #4968 did not make #4422 redundant: rules, <code>mask_rules/*</code>, <code>masking/*</code> and the rollout distributions exist only in #4422. Once rebased, though, the PR's own example rule drops agent-budget failures from the baseline, which its docs say it keeps. Its <code>masking/*</code> dashboard would also report "rules masked nothing" while they fire. Fix both in #4422 before it merges.</div>
 <p class="sub">The review-comment links open once the review is published.</p>
