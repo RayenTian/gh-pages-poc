@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVIDIA-NeMo/RL #4090 — plugin vs copy-from-outer: two ways to give the inner vLLM workers NeMo-RL's nsys settings</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922}
+:root[data-theme="light"]{--bg:#ffffff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#d0d7de;--text:#1f2328;
+  --dim:#59636e;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 70px}
+h1{font-size:22px;margin:0 0 8px;line-height:1.3}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--surface2);padding:1.5px 5px;border-radius:5px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.sub{color:var(--dim);font-size:13.5px;margin:0 0 14px}
+#theme-toggle{position:fixed;top:14px;right:16px;z-index:200;background:var(--surface);
+  border:1px solid var(--border);color:var(--text);border-radius:20px;padding:6px 12px;
+  font:13px/1 ui-monospace,Menlo,monospace;cursor:pointer}
+.status{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 16px 10px;margin:0 0 20px}
+.status dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0}
+.status dt{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding-top:2px}
+.status dd{margin:0;font-size:14px}
+.verdict{font-weight:700}.verdict.good{color:var(--green)}.verdict.open{color:var(--orange)}
+nav.chain{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;padding:0}
+nav.chain a,nav.chain span{display:inline-block;padding:5px 11px;border:1px solid var(--border);
+  border-radius:20px;background:var(--surface);text-decoration:none;color:var(--accent);
+  font-size:12.5px;line-height:1.3;white-space:nowrap}
+nav.chain a:hover{background:var(--surface2)}
+nav.chain span.here{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+p.chainnote{color:var(--dim);font-size:12px;margin:0 0 18px}
+.warn{border-left:3px solid var(--orange);background:var(--surface);padding:12px 16px;margin:18px 0;border-radius:0 8px 8px 0}
+.cref{margin:6px 0 0;font-size:13px}
+.cref a{display:inline-block;padding:4px 10px;border:1px solid var(--border);border-radius:16px;background:var(--surface);font:12.5px ui-monospace,Menlo,monospace}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--surface);font-weight:600}
+td.good{color:var(--green)}td.bad{color:var(--red)}td.meh{color:var(--orange)}
+.pc{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 4px}
+.pc .add{color:var(--green);font-weight:600}
+.pc .del{color:var(--red);text-decoration:line-through}
+.pc .cm{color:var(--dim)}
+.pc .who{color:var(--orange)}
+.pc a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.pclbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 0}
+svg{max-width:100%;height:auto;display:block;margin:14px 0}
+svg .box{fill:var(--surface);stroke:var(--border);stroke-width:1.2}
+svg .bg{fill:var(--surface);stroke:var(--green);stroke-width:2}
+svg .br{fill:var(--surface);stroke:var(--red);stroke-width:2}
+svg .bn{fill:none;stroke:var(--border);stroke-width:1.2;stroke-dasharray:4 4}
+svg .hdr{fill:var(--accent);font:bold 12.5px -apple-system,sans-serif}
+svg .t{fill:var(--text);font:bold 12.5px -apple-system,sans-serif}
+svg .n{fill:var(--dim);font:11.5px -apple-system,sans-serif}
+svg .c{fill:var(--text);font:11px ui-monospace,Menlo,monospace}
+svg .cg{fill:var(--green);font:bold 11px ui-monospace,Menlo,monospace}
+svg .cr{fill:var(--red);font:bold 11px ui-monospace,Menlo,monospace}
+svg .cd{fill:var(--dim);font:11px ui-monospace,Menlo,monospace}
+svg a text{text-decoration:underline;fill:var(--accent)}
+svg .arr{stroke:var(--dim);stroke-width:1.4;fill:none;marker-end:url(#ah)}
+svg .ahf{fill:var(--dim)}
+</style>
+<script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')
+  document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+</head>
+<body>
+<button id="theme-toggle" aria-label="Toggle light/dark theme">🌙 dark</button>
+<script>(function(){var r=document.documentElement,K='gh-pages-theme';
+  function lbl(){var b=document.getElementById('theme-toggle');if(b)b.textContent=r.getAttribute('data-theme')==='light'?'☀ light':'🌙 dark';}
+  function wire(){var b=document.getElementById('theme-toggle');if(!b)return;
+    b.onclick=function(){if(r.getAttribute('data-theme')==='light'){r.removeAttribute('data-theme');try{localStorage.setItem(K,'dark')}catch(e){}}
+      else{r.setAttribute('data-theme','light');try{localStorage.setItem(K,'light')}catch(e){}}lbl();};lbl();}
+  document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoaded',wire);})();</script>
+<div class="wrap">
+
+<h1>Plugin or copy: two ways to give the inner vLLM workers NeMo-RL's nsys settings</h1>
+<p class="sub">On <a href="https://github.com/NVIDIA-NeMo/RL/pull/4090">NVIDIA-NeMo/RL #4090</a>.
+NeMo-RL links pinned to <code>6264d87a</code>; vLLM links pinned to v0.33.0 (<code>4ba787ec</code>).</p>
+
+<nav class="chain">
+  <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4090-where-plugin-runs.html">1 · where the plugin runs</a>
+  <span class="here">2 · plugin vs copy-from-outer (C13)</span>
+  <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4090-traces-for-every-rank.html">round 1 · what the fix did</a>
+  <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4090-who-am-i-profiling.html">round 1 · cleanup problem</a>
+</nav>
+<p class="chainnote">Four pages on this PR. Read page 1 first if "outer actor", "inner worker" or "plugin" are new. "Copy from the outer actor" is what the review first called "inheritance"; it has nothing to do with class inheritance.</p>
+
+<div class="status">
+<dl>
+  <dt>Before</dt>
+  <dd>vLLM swaps in its own always-on nsys settings for the inner workers whenever NeMo-RL sets <code>ray_workers_use_nsight</code>.</dd>
+  <dt>This PR</dt>
+  <dd>Keeps the flag, then uses a vLLM plugin to overwrite vLLM's swap with NeMo-RL's settings.</dd>
+  <dt>Status</dt>
+  <dd><span class="verdict good">Decided: keep the plugin.</span> The copy route (once review comment C13) is
+      <b>not pursued</b>, because per-GPU metrics for each inner worker need the plugin anyway (see the last box).
+      Nothing below the "C13" label exists in the PR; it stays here only to explain the choice.</dd>
+</dl>
+</div>
+
+<p>Both designs answer one question: how do the 2 inner workers (TP = 2) end up with NeMo-RL's start/stop settings?
+vLLM builds each inner worker's settings in
+<a href="https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/executor/ray_executor_v2.py#L255-L273"><code>_build_runtime_env</code></a>
+in two steps: <b>(1)</b> copy the outer actor's settings
+(<a href="https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/engine/arg_utils.py#L2353-L2360">read here</a>),
+then <b>(2)</b> if the flag is on, throw them away and use vLLM's own.
+The plugin lets (2) happen and then undoes it. The copy route never lets (2) happen.</p>
+
+<h2>What the inner workers' nsys settings look like at each step</h2>
+
+<svg viewBox="0 0 960 352" role="img" aria-label="Three rows: main today, PR 4090 with plugin, C13 copy-from-outer. Columns show the nsight settings after each step and the file each inner worker writes.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahf" d="M0,0L10,5L0,10z"/></marker></defs>
+
+<text class="hdr" x="140" y="16">outer actor's "nsight"</text>
+<text class="hdr" x="360" y="16">after vLLM (1) copy + (2) flag</text>
+<text class="hdr" x="580" y="16">after the plugin</text>
+<text class="hdr" x="800" y="16">inner worker's file</text>
+
+<!-- row 1: main -->
+<text class="t" x="10" y="52">main today</text>
+<text class="n" x="10" y="68">async, *vllm*</text>
+<text class="n" x="10" y="84">flag ON</text>
+<rect class="box" x="140" y="30" width="196" height="70" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c2007611a66eb130e2095fe2119d7c/nemo_rl/distributed/worker_group_utils.py#L59-L69"><text class="c" x="150" y="50">o: vllm_async_gen…_3:5_%p</text></a>
+<text class="c" x="150" y="68">range: cudaProfilerApi</text>
+<text class="c" x="150" y="86">end: stop</text>
+<line class="arr" x1="336" y1="65" x2="358" y2="65"/>
+<rect class="br" x="360" y="30" width="196" height="70" rx="5"/>
+<a href="https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/executor/ray_executor_v2.py#L267-L272"><text class="cr" x="370" y="50">o: worker_process_%p</text></a>
+<text class="cr" x="370" y="68">range: none → always on</text>
+<text class="cd" x="370" y="86">(2) replaced the copy</text>
+<line class="arr" x1="556" y1="65" x2="578" y2="65"/>
+<rect class="bn" x="580" y="30" width="196" height="70" rx="5"/>
+<text class="cd" x="590" y="68">no plugin: unchanged</text>
+<line class="arr" x1="776" y1="65" x2="798" y2="65"/>
+<rect class="br" x="800" y="30" width="150" height="70" rx="5"/>
+<text class="cr" x="810" y="50">worker_process_</text>
+<text class="cr" x="810" y="68">  &lt;pid&gt;.nsys-rep</text>
+<text class="cr" x="810" y="86">✗ unusable</text>
+
+<!-- row 2: PR -->
+<text class="t" x="10" y="148">#4090 plugin</text>
+<text class="n" x="10" y="164">any engine</text>
+<text class="n" x="10" y="180">flag ON</text>
+<rect class="box" x="140" y="126" width="196" height="70" rx="5"/>
+<text class="c" x="150" y="146">o: vllm_…generation…_%p</text>
+<text class="c" x="150" y="164">range: cudaProfilerApi</text>
+<text class="c" x="150" y="182">end: stop</text>
+<line class="arr" x1="336" y1="161" x2="358" y2="161"/>
+<rect class="br" x="360" y="126" width="196" height="70" rx="5"/>
+<text class="cr" x="370" y="146">o: worker_process_%p</text>
+<text class="cr" x="370" y="164">range: none → always on</text>
+<text class="cd" x="370" y="182">(2) replaced the copy</text>
+<line class="arr" x1="556" y1="161" x2="578" y2="161"/>
+<rect class="bg" x="580" y="126" width="196" height="70" rx="5"/>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c2007611a66eb130e2095fe2119d7c/nemo_rl/utils/nsys.py#L120-L129"><text class="cg" x="590" y="146">o: vllm_tp_worker_3:5_%p</text></a>
+<text class="cg" x="590" y="164">range: cudaProfilerApi</text>
+<text class="cg" x="590" y="182">end: stop · wait: primary</text>
+<line class="arr" x1="776" y1="161" x2="798" y2="161"/>
+<rect class="bg" x="800" y="126" width="150" height="70" rx="5"/>
+<text class="cg" x="810" y="146">vllm_tp_worker_</text>
+<text class="cg" x="810" y="164">  3:5_&lt;pid&gt;</text>
+<text class="cg" x="810" y="182">✓ 1 per worker</text>
+
+<!-- row 3: C13 -->
+<text class="t" x="10" y="244">C13 copy</text>
+<text class="n" x="10" y="260">proposed</text>
+<text class="n" x="10" y="276">flag OFF</text>
+<rect class="bg" x="140" y="222" width="196" height="70" rx="5"/>
+<text class="cg" x="150" y="242">o: vllm_tp_worker_3:5_%p</text>
+<text class="cg" x="150" y="260">range: cudaProfilerApi</text>
+<text class="cg" x="150" y="278">end: stop · wait: primary</text>
+<line class="arr" x1="336" y1="257" x2="358" y2="257"/>
+<rect class="bg" x="360" y="222" width="196" height="70" rx="5"/>
+<text class="cg" x="370" y="242">same as left</text>
+<text class="cd" x="370" y="260">(1) copied it</text>
+<text class="cd" x="370" y="278">(2) skipped: flag off</text>
+<line class="arr" x1="556" y1="257" x2="578" y2="257"/>
+<rect class="bn" x="580" y="222" width="196" height="70" rx="5"/>
+<text class="cd" x="590" y="260">no plugin needed</text>
+<line class="arr" x1="776" y1="257" x2="798" y2="257"/>
+<rect class="bg" x="800" y="222" width="150" height="70" rx="5"/>
+<text class="cg" x="810" y="242">vllm_tp_worker_</text>
+<text class="cg" x="810" y="260">  3:5_&lt;pid&gt;</text>
+<text class="cg" x="810" y="278">✓ 1 per worker</text>
+
+<!-- legend -->
+<rect class="br" x="10" y="320" width="22" height="14" rx="3"/>
+<text class="n" x="38" y="332">vLLM's always-on settings (records from launch; file is lost at shutdown)</text>
+<rect class="bg" x="520" y="320" width="22" height="14" rx="3"/>
+<text class="n" x="548" y="332">NeMo-RL's start/stop settings (records steps 3–4)</text>
+</svg>
+
+<p>Row 2 and row 3 end in the same place. The difference is where NeMo-RL's settings enter: the plugin writes them
+<em>after</em> vLLM's step (2); the copy route puts them on the outer actor <em>before</em> step (1), and turns step (2) off.
+Row 3 is not new: it is exactly what already happens today with the pattern <code>vllm_async_generation_worker</code>, where the flag stays off
+and the author measured one inherited report per inner worker.</p>
+
+<h2>The same thing as pseudocode</h2>
+
+<p class="pclbl">vLLM — the same in all three</p>
+<pre class="pc"><span class="who"># vLLM EngineCore (inside the outer actor for sync; its own process for async)</span>
+def <a href="https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/executor/ray_executor_v2.py#L255-L273">_build_runtime_env</a>(self):
+    env = copy(<a href="https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/engine/arg_utils.py#L2353-L2360">outer_actor.runtime_env</a>)          <span class="cm"># (1) copy, "nsight" included</span>
+    if self.ray_workers_use_nsight:                    <span class="cm"># (2) the flag NeMo-RL sets</span>
+        env["nsight"] = {o: "worker_process_%p", ...}  <span class="cm">#     vLLM's always-on settings</span>
+    return env
+
+for rank in range(2):                                  <span class="cm"># TP = 2: one inner worker per GPU</span>
+    <a href="https://github.com/vllm-project/vllm/blob/4ba787ec9959e566d3b587a796dff07673324da5/vllm/v1/executor/ray_executor_v2.py#L382-L389">ray.remote(RayWorkerProc).options(runtime_env=_build_runtime_env())</a></pre>
+
+<p class="pclbl">#4090 — the plugin (what the PR does)</p>
+<pre class="pc"><span class="who"># pyproject.toml</span>
+<span class="add"><a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c2007611a66eb130e2095fe2119d7c/pyproject.toml#L147-L148">[project.entry-points."vllm.general_plugins"]</a></span>
+<span class="add">nemo_rl_nsight_inner = "nemo_rl.utils.vllm_nsight_plugin:register"</span>
+
+<span class="who"># every vLLM process, top of EngineCore.__init__, before _build_runtime_env runs</span>
+<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c2007611a66eb130e2095fe2119d7c/nemo_rl/utils/vllm_nsight_plugin.py#L147-L190">register</a>():</span>
+<span class="add">    if not os.environ.get("NRL_NSYS_WORKER_PATTERNS"): return</span>  <span class="cm"># profiling off: do nothing</span>
+<span class="add">    orig = RayExecutorV2._build_runtime_env</span>
+<span class="add">    def patched(self):</span>
+<span class="add">        env = orig(self)</span>                                <span class="cm"># vLLM's (1) + (2)</span>
+<span class="add">        if self.ray_workers_use_nsight:</span>
+<span class="add">            env["nsight"] = <a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c2007611a66eb130e2095fe2119d7c/nemo_rl/utils/nsys.py#L109-L134">build_inner_nsight_config</a>()</span>  <span class="cm"># undo (2)</span>
+<span class="add">        return env</span>
+<span class="add">    RayExecutorV2._build_runtime_env = patched</span>      <span class="cm"># monkey-patch vLLM</span>
+
+<span class="who"># outer vLLM actor, NeMo-RL</span>
+def <a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c2007611a66eb130e2095fe2119d7c/nemo_rl/models/generation/vllm/vllm_worker.py#L689-L701">_create_engine</a>(self):
+    if pattern matches "vllm_generation_worker":
+        vllm_kwargs["ray_workers_use_nsight"] = True
+<span class="add">        <a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c2007611a66eb130e2095fe2119d7c/nemo_rl/models/generation/vllm/vllm_worker.py#L973-L1001">_check_vllm_nsight_plugin</a>()</span>                  <span class="cm"># error if the venv lacks the entry point</span></pre>
+
+<p class="pclbl">C13 — copy from the outer actor (proposed, not run)</p>
+<pre class="pc"><span class="who"># outer vLLM actor, NeMo-RL</span>
+def <a href="https://github.com/NVIDIA-NeMo/RL/blob/6264d87a79c2007611a66eb130e2095fe2119d7c/nemo_rl/models/generation/vllm/vllm_worker.py#L314">configure_worker</a>(...):
+<span class="add">    if tp &gt; 1 and pattern matches:</span>
+<span class="add">        runtime_env["nsight"] = build_inner_nsight_config()</span>  <span class="cm"># the settings the inner workers should get</span>
+
+def _create_engine(self):
+<span class="del">    vllm_kwargs["ray_workers_use_nsight"] = True</span>       <span class="cm"># off: vLLM skips (2), so (1)'s copy stays</span>
+<span class="del">    _check_vllm_nsight_plugin()</span>
+
+<span class="del">register()  and the pyproject entry point</span>              <span class="cm"># deleted: nothing left to undo</span></pre>
+
+<h2>Trade-offs</h2>
+<div class="tbl"><table>
+<tr><th></th><th>#4090 plugin</th><th>C13 copy</th></tr>
+<tr><td>Changes vLLM's code at runtime</td><td class="meh">Yes: replaces a private vLLM method, so a vLLM bump can break it (it fails at startup, not silently)</td><td class="good">No. Relies on vLLM copying the outer actor's settings, which it does today</td></tr>
+<tr><td>Needs NeMo-RL installed in the vLLM worker venv</td><td class="meh">Yes. A stale venv (for example source mounted over an older container) stops profiling runs at startup until you rebuild</td><td class="good">No</td></tr>
+<tr><td>Code size</td><td class="meh">~190-line plugin file, entry point, startup check, tests</td><td class="good">A few lines in two functions</td></tr>
+<tr><td>Measured on GPUs</td><td class="good">Yes, sync and async TP = 2, vLLM 0.33</td><td class="meh">Only the async exact-pattern case (already on main). Sync not run yet; C13 asks for it</td></tr>
+<tr><td>Each inner worker samples its own GPU's metrics</td><td class="good">Yes</td><td class="bad">No: every worker gets the same copied settings, so they can't each name a different GPU</td></tr>
+<tr><td>Sync engine: near-empty file from the outer actor</td><td>Yes, named <code>vllm_generation_worker_*</code></td><td class="meh">Yes, now named <code>vllm_tp_worker_*</code> like the real ones, so a count must skip it</td></tr>
+</table></div>
+
+<div class="warn"><b>Decision: keep the plugin.</b> nsys can sample a GPU's hardware metrics (SM activity, memory bandwidth) from
+only one process at a time, and at TP &gt; 1 every inner worker can see every GPU on the node. So each inner worker must be told
+its own GPU id. vLLM hands all inner workers the same copied settings, so only code that runs as vLLM creates each worker can do
+that, which is the plugin's wrapper around vLLM's <code>ray</code>. Once the plugin is needed for that, the copy route's main
+advantage (no vLLM patch, nothing to install) is gone, and one mechanism the author has run on GPUs beats two.
+The review now asks for fixes to the GPU-metrics part instead (C14), and C13 only asks to fix two code comments that say the outer worker is not profiled.
+<p class="cref">🟠 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4090#discussion_r4745548077">review comment C14 — vllm_nsight_plugin.py:185</a>
+<span style="color:var(--dim);font-size:12px">&nbsp;(in a pending review: the link works only for its author until it is published)</span></p></div>
+
+</div>
+</body>
+</html>

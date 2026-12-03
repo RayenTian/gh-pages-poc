@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVIDIA-NeMo/RL #5255 — nixl checkpoints: hold the blobs now, write them later</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922}
+:root[data-theme="light"]{--bg:#ffffff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#d0d7de;--text:#1f2328;
+  --dim:#59636e;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 70px}
+h1{font-size:22px;margin:0 0 8px;line-height:1.3}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--surface2);padding:1.5px 5px;border-radius:5px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.sub{color:var(--dim);font-size:13.5px;margin:0 0 14px}
+#theme-toggle{position:fixed;top:14px;right:16px;z-index:200;background:var(--surface);
+  border:1px solid var(--border);color:var(--text);border-radius:20px;padding:6px 12px;
+  font:13px/1 ui-monospace,monospace;cursor:pointer}
+.status{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 16px 10px;margin:0 0 14px}
+.status dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0}
+.status dt{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding-top:2px}
+.status dd{margin:0;font-size:14px}
+.verdict{font-weight:700}.verdict.good{color:var(--green)}.verdict.open{color:var(--red)}
+nav.chain{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;padding:0}
+nav.chain a,nav.chain span{display:inline-block;padding:5px 11px;border:1px solid var(--border);
+  border-radius:20px;background:var(--surface);text-decoration:none;color:var(--accent);font-size:12.5px;line-height:1.3;white-space:nowrap}
+nav.chain a:hover{background:var(--surface2)}
+nav.chain span.here{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+p.chainnote{color:var(--dim);font-size:12px;margin:0 0 18px}
+.why{border-left:4px solid var(--green);background:var(--surface);padding:8px 14px;margin:0 0 16px;border-radius:0 8px 8px 0;font-size:14px}
+.bg{border-left:4px solid var(--accent);background:var(--surface);padding:8px 14px;margin:0 0 16px;border-radius:0 8px 8px 0;font-size:14px}
+.warn{border-left:3px solid var(--orange);background:var(--surface);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+.tip{border-bottom:1px dotted var(--dim);cursor:help;position:relative;outline:none}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:1.7em;z-index:60;
+  width:max-content;max-width:min(340px,80vw);white-space:normal;background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:6px;padding:7px 10px;font:13px/1.45 -apple-system,sans-serif;
+  font-weight:400;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:10px 0}
+th,td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--surface2)}
+.tw{overflow-x:auto}
+svg{max-width:100%;height:auto;display:block;margin:14px 0}
+svg .box{fill:var(--surface);stroke:var(--border);stroke-width:1.2}
+svg .lbl{fill:var(--text);font:12px ui-monospace,Menlo,monospace}
+svg .lb{fill:var(--text);font:bold 13px -apple-system,sans-serif}
+svg .note{fill:var(--dim);font:11.5px -apple-system,sans-serif}
+svg .hdr{fill:var(--accent);font:bold 13px -apple-system,sans-serif}
+svg .bar{fill:var(--red);opacity:.5;stroke:var(--red)}
+svg .wr{fill:var(--accent);opacity:.35;stroke:var(--accent)}
+svg .ok{fill:var(--green);opacity:.5;stroke:var(--green)}
+svg .held{fill:var(--orange);opacity:.5;stroke:var(--orange)}
+svg .live{fill:var(--dim);opacity:.25;stroke:var(--dim)}
+svg .ax{stroke:var(--dim);stroke-width:1}
+svg .ct{fill:var(--text);font:10.5px ui-monospace,Menlo,monospace}
+svg a text{text-decoration:underline;fill:var(--accent);font:11.5px ui-monospace,Menlo,monospace}
+.pc{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 4px}
+.pc .add{color:var(--green);font-weight:600}.pc .del{color:var(--red);text-decoration:line-through}
+.pc .cm{color:var(--dim)}.pc .who{color:var(--orange)}
+.pc a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.pclbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 0}
+.pcref{font-size:12.5px;color:var(--dim);margin:2px 0 10px}
+</style>
+<script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')
+  document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+</head>
+<body>
+<button id="theme-toggle" aria-label="Toggle light/dark theme">🌙 dark</button>
+<script>(function(){var r=document.documentElement,K='gh-pages-theme';
+  function lbl(){var b=document.getElementById('theme-toggle');if(b)b.textContent=r.getAttribute('data-theme')==='light'?'☀ light':'🌙 dark';}
+  function wire(){var b=document.getElementById('theme-toggle');if(!b)return;
+    b.onclick=function(){if(r.getAttribute('data-theme')==='light'){r.removeAttribute('data-theme');try{localStorage.setItem(K,'dark')}catch(e){}}
+      else{r.setAttribute('data-theme','light');try{localStorage.setItem(K,'light')}catch(e){}}lbl();};lbl();}
+  document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoaded',wire);})();</script>
+<div class="wrap">
+
+<h1>nixl checkpoints: hold the blobs during the pause, write them after it</h1>
+<p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL/pull/5255">NVIDIA-NeMo/RL #5255</a>, the nixl follow-up to
+<a href="https://github.com/NVIDIA-NeMo/RL/pull/5137">#5137</a> (the same API for SimpleStorage).
+Permalinks pin the PR head <code>036151b</code>.</p>
+
+<div class="status"><dl>
+<dt>Before</dt><dd>On the nixl backend, <code>capture_checkpoint</code> returned <code>None</code>, so a checkpoint fell back to the
+synchronous save. The pause on puts and clears lasted the whole disk write.</dd>
+<dt>This PR</dt><dd>With <code>data_plane.nixl.async_checkpoint: true</code>, the pause only marks which blobs belong to the checkpoint.
+The disk write runs after the pause ends, while puts and clears continue.</dd>
+<dt>Status</dt><dd><span class="verdict good">Feature added, off by default.</span> One open review item: with the SSD tier off,
+puts can fail during the write. See <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-5255-held-room-unitfull.html">the second page</a>.</dd>
+</dl></div>
+
+<nav class="chain">
+  <span class="here">1 · what changes</span>
+  <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-5255-held-room-unitfull.html">2 · puts fail with SSD off</a>
+</nav>
+<p class="chainnote">Two pages on this PR. This one: how the new path compares with the old save.</p>
+
+<div class="bg"><b>Background.</b> The nixl data plane keeps rollout data as <span class="tip" tabindex="0" data-tip="A packed byte buffer for one put. Keys (row@field) point at blobs through each unit's row index.">blobs</span>
+in RAM on several <span class="tip" tabindex="0" data-tip="NixlStorageUnit: a Ray actor that owns one registered RAM area (the slab), and optionally an SSD tier.">storage units</span>.
+To checkpoint, the trainer pauses puts and clears (the <span class="tip" tabindex="0" data-tip="The caller's lock that keeps puts and clears out while a consistent cut of the data plane is taken.">barrier</span>),
+saves the TransferQueue controller, then has each unit write its blobs to <code>unit-&lt;id&gt;.shard</code>. Dotted words have a short explanation: hover or tap them.</div>
+
+<div class="why"><b>Why it should be faster.</b> Inside the pause, the new path only takes a lock and adds one to a
+counter on each blob (<a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1097-L1115"><code>_take_holds</code></a>).
+The disk write is the same work as before. It just moves outside the pause.
+Author's numbers (1 node, 3 units, 4 GiB): pause <b>0.584 s → 0.008 s</b>, then 0.514 s of writing with the pause open.
+Total time drops only ~10%. The win is the short pause.
+<b>The cost:</b> a blob cleared during the write keeps its RAM until <code>release()</code>, so new puts have less room (page 2).</div>
+
+<h2>The same checkpoint, old path and new path</h2>
+<svg viewBox="0 0 940 428" role="img" aria-label="Two timelines: the old synchronous save holds the pause for 0.584 s; the new capture holds it for 0.008 s and writes for 0.514 s while puts and clears continue">
+  <text class="hdr" x="14" y="22">4 GiB on 3 units (author's numbers). 1 s = 1000 px.</text>
+  <line class="ax" x1="150" y1="40" x2="790" y2="40"/>
+  <text class="note" x="146" y="36">0 s</text><text class="note" x="434" y="36">0.3 s</text><text class="note" x="722" y="36">0.6 s</text>
+  <line class="ax" x1="450" y1="38" x2="450" y2="44"/><line class="ax" x1="750" y1="38" x2="750" y2="44"/>
+
+  <text class="lb" x="14" y="76">Before</text>
+  <text class="note" x="14" y="92">sync save</text>
+  <rect class="bar" x="150" y="60" width="584" height="34" rx="4"/>
+  <text class="lbl" x="160" y="82">pause held: controller save + every unit writes its shard</text>
+  <text class="note" x="742" y="82">0.584 s</text>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/adapters/tq_nixl_checkpoint.py#L92-L101"><text x="160" y="112">save_storage_checkpoint → save_shard</text></a>
+
+  <text class="lb" x="14" y="150">This PR</text>
+  <text class="note" x="14" y="166">async_checkpoint</text>
+  <rect class="bar" x="150" y="134" width="8" height="34" rx="2"/>
+  <text class="note" x="162" y="128">0.008 s pause: capture</text>
+  <rect class="wr" x="158" y="134" width="514" height="34" rx="4"/>
+  <text class="lbl" x="170" y="156">persist(): units write the held blobs; puts + clears keep running</text>
+  <text class="note" x="680" y="156">0.514 s</text>
+  <rect class="ok" x="676" y="134" width="6" height="34"/>
+  <text class="note" x="690" y="172">release()</text>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1074-L1081"><text x="160" y="190">capture_shard</text></a>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1083-L1088"><text x="290" y="190">persist_shard</text></a>
+  <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1090-L1095"><text x="600" y="190">release_shard</text></a>
+
+  <text class="hdr" x="14" y="232">One unit's blobs during the new path (tiny example: 5 blobs in the checkpoint)</text>
+  <text class="note" x="14" y="256">at capture</text>
+  <rect class="held" x="150" y="242" width="40" height="22"/><text class="ct" x="160" y="257">b0</text>
+  <rect class="held" x="194" y="242" width="40" height="22"/><text class="ct" x="204" y="257">b1</text>
+  <rect class="held" x="238" y="242" width="40" height="22"/><text class="ct" x="248" y="257">b2</text>
+  <rect class="held" x="282" y="242" width="40" height="22"/><text class="ct" x="292" y="257">b3</text>
+  <rect class="held" x="326" y="242" width="40" height="22"/><text class="ct" x="336" y="257">b4</text>
+  <text class="note" x="380" y="257">all 5 held (holds += 1); live keys copied</text>
+
+  <text class="note" x="14" y="296">during persist</text>
+  <rect class="held" x="150" y="282" width="40" height="22" style="stroke-dasharray:4 3"/><text class="ct" x="160" y="297">b0</text>
+  <rect class="held" x="194" y="282" width="40" height="22" style="stroke-dasharray:4 3"/><text class="ct" x="204" y="297">b1</text>
+  <rect class="held" x="238" y="282" width="40" height="22"/><text class="ct" x="248" y="297">b2</text>
+  <rect class="held" x="282" y="282" width="40" height="22"/><text class="ct" x="292" y="297">b3</text>
+  <rect class="held" x="326" y="282" width="40" height="22"/><text class="ct" x="336" y="297">b4</text>
+  <rect class="live" x="378" y="282" width="40" height="22"/><text class="ct" x="388" y="297">n0</text>
+  <text class="note" x="430" y="292">b0, b1 cleared by the trainer: gone from the index, bytes kept</text>
+  <text class="note" x="430" y="306">n0 is a new put; not in the checkpoint</text>
+
+  <text class="note" x="14" y="342">files written</text>
+  <text class="lbl" x="150" y="342">unit-0.shard = b0 b1 b2 b3 b4   (the cut as it was at capture)</text>
+
+  <text class="note" x="14" y="376">after release</text>
+  <rect class="ok" x="238" y="362" width="40" height="22"/><text class="ct" x="248" y="377">b2</text>
+  <rect class="ok" x="282" y="362" width="40" height="22"/><text class="ct" x="292" y="377">b3</text>
+  <rect class="ok" x="326" y="362" width="40" height="22"/><text class="ct" x="336" y="377">b4</text>
+  <rect class="live" x="378" y="362" width="40" height="22"/><text class="ct" x="388" y="377">n0</text>
+  <text class="note" x="430" y="377">b0, b1 freed now (not when cleared)</text>
+
+  <rect class="bar" x="14" y="404" width="14" height="10"/><text class="note" x="34" y="413">pause held</text>
+  <rect class="wr" x="120" y="404" width="14" height="10"/><text class="note" x="140" y="413">disk write, pause open</text>
+  <rect class="held" x="290" y="404" width="14" height="10"/><text class="note" x="310" y="413">held by the checkpoint</text>
+  <rect class="held" x="460" y="404" width="14" height="10" style="stroke-dasharray:3 2"/><text class="note" x="480" y="413">cleared, still held</text>
+  <rect class="ok" x="610" y="404" width="14" height="10"/><text class="note" x="630" y="413">live, no hold</text>
+  <rect class="live" x="730" y="404" width="14" height="10"/><text class="note" x="750" y="413">new put after capture</text>
+</svg>
+
+<h2>Where each path does the work, and where they meet</h2>
+<div class="tw"><table>
+<tr><th>Step</th><th>Old: sync save</th><th>New: two-phase</th></tr>
+<tr><td>Entry</td><td><a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/adapters/tq_nixl_checkpoint.py#L92-L101"><code>save_storage_checkpoint</code></a></td>
+<td><a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/adapters/transfer_queue.py#L1694-L1729"><code>capture_checkpoint</code></a> → <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/adapters/tq_nixl_checkpoint.py#L168-L218"><code>capture_nixl_checkpoint</code></a></td></tr>
+<tr><td>Take holds</td><td colspan="2">Same function on the unit: <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1097-L1115"><code>_take_holds</code></a>. The new path also marks each hold as <code>captured</code>, so eviction may reuse a spill's IO-area copy once its file is written.</td></tr>
+<tr><td>Write files</td><td colspan="2">Same function: <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1129-L1182"><code>_write_shard</code></a> writes <code>unit-&lt;id&gt;.shard</code> and its <code>.index</code> (msgpack, layout version 3). <b>The paths meet here</b>, so both write the same files.</td></tr>
+<tr><td>Drop holds</td><td>At the end of the write</td><td>At <code>release()</code>, through the shared <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/adapters/tq_checkpoint_base.py#L105-L210"><code>RayCheckpointCapture</code></a> (also used by SimpleStorage)</td></tr>
+<tr><td>Clears during the write</td><td>Not expected (the pause blocks them); counted and logged</td><td>Allowed. A cleared blob keeps its bytes (and SSD file) until release.</td></tr>
+</table></div>
+
+<p class="pclbl">On each storage unit, after this PR</p>
+<pre class="pc"><span class="who"># storage-unit Ray actor; client puts/clears arrive over ZMQ on other threads</span>
+def <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1030-L1070">save_shard</a>(path):                         <span class="cm"># old path, pause held by the caller</span>
+    with lock: held, live = take_holds()
+    write_shard(path, held, live)
+    with lock: drop_holds(held)
+<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1074-L1081">capture_shard</a>(token):                     # inside the pause: no disk IO</span>
+<span class="add">    with lock: captures[token] = take_holds(capture=True)</span>
+<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1083-L1088">persist_shard</a>(token, path):               # pause open; clears may run now</span>
+<span class="add">    write_shard(path, *captures[token])            # writes the cut as it was at capture</span>
+<span class="add">def <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1090-L1095">release_shard</a>(token):                     # safe to call twice</span>
+<span class="add">    with lock: drop_holds(captures.pop(token))     # frees blobs cleared since capture</span></pre>
+<p class="pcref">Real code: <a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L852-L858"><code>_drop</code></a> parks a held blob in <code>_released_held</code> instead of freeing it;
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/036151b177c88ac7b7570ddf192dddcaf45a1da2/nemo_rl/data_plane/nixl_storage_unit.py#L1117-L1127"><code>_drop_holds</code></a> frees it when the last hold ends.</p>
+
+<div class="warn"><b>So what.</b> The trainer's pause no longer grows with checkpoint size, and a restore reads the same
+version-3 files from either path. The price is RAM: everything the trainer clears during the write stays in memory until
+<code>release()</code>. With the SSD tier on, new puts spill to disk. With it off, they fail; that is <a href="https://github.com/NVIDIA-NeMo/RL/pull/5255#discussion_r4765755551">review comment C12</a>, shown on
+<a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-5255-held-room-unitfull.html">page 2</a>.</div>
+
+</div>
+</body>
+</html>

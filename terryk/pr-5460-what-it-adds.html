@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVIDIA-NeMo/RL #5460 — what it adds on top of Gym, and why a Gym bump does not cover it</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922}
+:root[data-theme="light"]{--bg:#ffffff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#d0d7de;--text:#1f2328;
+  --dim:#59636e;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 70px}
+h1{font-size:22px;margin:0 0 8px;line-height:1.3}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--surface2);padding:1.5px 5px;border-radius:5px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.sub{color:var(--dim);font-size:13.5px;margin:0 0 12px}
+.stack{font-size:13px;margin:0 0 10px;color:var(--dim)}
+.stack b{color:var(--text)}
+.stack .me{background:var(--accent);color:var(--bg);padding:2px 8px;border-radius:12px;font-weight:600}
+nav.chain{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;padding:0}
+nav.chain a,nav.chain span{display:inline-block;padding:5px 11px;border:1px solid var(--border);
+  border-radius:20px;background:var(--surface);text-decoration:none;color:var(--accent);
+  font-size:12.5px;line-height:1.3;white-space:nowrap}
+nav.chain a:hover{background:var(--surface2)}
+nav.chain span.here{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+p.chainnote{color:var(--dim);font-size:12px;margin:0 0 18px}
+.status{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 16px 10px;margin:0 0 20px}
+.status dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0}
+.status dt{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding-top:2px}
+.status dd{margin:0;font-size:14px}
+.verdict{font-weight:700}
+.verdict.open{color:var(--orange)}
+.hl{border-left:3px solid var(--accent);background:var(--surface);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+th,td{border:1px solid var(--border);padding:7px 10px;vertical-align:top;text-align:left}
+th{background:var(--surface);font-size:13px}
+.tbl{overflow-x:auto}
+.cref{margin:6px 0 0;font-size:13px}
+.cref a{display:inline-block;padding:4px 10px;border:1px solid var(--border);border-radius:16px;background:var(--surface);font:12.5px ui-monospace,Menlo,monospace;margin:2px 2px 0 0}
+.cref a:hover{background:var(--surface2);text-decoration:none}
+.tip{border-bottom:1px dotted var(--dim);cursor:help;position:relative;outline:none}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:1.7em;z-index:60;
+  width:max-content;max-width:min(340px,80vw);white-space:normal;background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:6px;padding:7px 10px;font:13px/1.45 -apple-system,sans-serif;
+  font-weight:400;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#theme-toggle{position:fixed;top:14px;right:16px;z-index:200;background:var(--surface);border:1px solid var(--border);
+  color:var(--text);border-radius:20px;padding:6px 12px;font:13px/1 ui-monospace,monospace;cursor:pointer}
+svg{max-width:100%;height:auto;display:block;margin:14px 0}
+svg .box{fill:var(--surface);stroke:var(--border);stroke-width:1.3}
+svg .gym{fill:var(--surface);stroke:var(--orange);stroke-width:2}
+svg .rl{fill:var(--surface);stroke:var(--green);stroke-width:2}
+svg .bump{fill:var(--surface);stroke:var(--dim);stroke-width:1.5;stroke-dasharray:5 4}
+svg .no{fill:var(--red);opacity:.16;stroke:var(--red)}
+svg .yes{fill:var(--green);opacity:.2;stroke:var(--green)}
+svg .t{fill:var(--text);font:12.5px -apple-system,sans-serif}
+svg .tb{fill:var(--text);font:bold 13px -apple-system,sans-serif}
+svg .m{fill:var(--text);font:11.5px ui-monospace,Menlo,monospace}
+svg .d{fill:var(--dim);font:11px -apple-system,sans-serif}
+svg .hd{fill:var(--accent);font:bold 12.5px -apple-system,sans-serif}
+svg .o{fill:var(--orange);font:bold 12px -apple-system,sans-serif}
+svg .g{fill:var(--green);font:bold 12px -apple-system,sans-serif}
+svg .r{fill:var(--red);font:bold 12px -apple-system,sans-serif}
+svg .arr{stroke:var(--dim);stroke-width:1.5;fill:none;marker-end:url(#ah)}
+svg a text{text-decoration:underline;fill:var(--accent);font:11px ui-monospace,Menlo,monospace}
+</style>
+<script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')
+  document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+</head>
+<body>
+<button id="theme-toggle" aria-label="Toggle light/dark theme">🌙 dark</button>
+<script>(function(){var r=document.documentElement,K='gh-pages-theme';
+  function lbl(){var b=document.getElementById('theme-toggle');if(b)b.textContent=r.getAttribute('data-theme')==='light'?'☀ light':'🌙 dark';}
+  function wire(){var b=document.getElementById('theme-toggle');if(!b)return;
+    b.onclick=function(){if(r.getAttribute('data-theme')==='light'){r.removeAttribute('data-theme');try{localStorage.setItem(K,'dark')}catch(e){}}
+      else{r.setAttribute('data-theme','light');try{localStorage.setItem(K,'light')}catch(e){}}lbl();};lbl();}
+  document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoaded',wire);})();</script>
+<div class="wrap">
+
+<h1>What #5460 adds on top of Gym's loop detector, and why a Gym bump does not cover it</h1>
+<p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL/pull/5460">NVIDIA-NeMo/RL #5460</a>
+· companion <a href="https://github.com/NVIDIA-NeMo/Gym/pull/6846">Gym #6846</a> (open)
+· RL permalinks pin <code>350fc7d</code>, Gym permalinks pin <code>001df4f</code>. Checked 2026-12-01.</p>
+<p class="stack">Stack: <a href="https://github.com/NVIDIA-NeMo/RL/pull/5484"><b>[1/2] #5484</b> Gym bump + resume guard</a> →
+<span class="me">[2/2] #5460 looping metrics + reward zeroing</span></p>
+<nav class="chain">
+  <span class="here">1 · what it adds, and is it covered by a Gym bump</span>
+  <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-5460-loop-reward-cap.html">2 · loop zeroing can raise a reward</a>
+</nav>
+<p class="chainnote">Two pages on this PR, one question each — this one: which part comes from Gym, which from a bump, and which only from this PR.</p>
+
+<div class="status"><dl>
+  <dt>Before</dt><dd>RL had no idea whether an answer was stuck repeating itself. Reward shaping meant length penalties only.</dd>
+  <dt>This PR</dt><dd>Labels every Gym answer <code>is_looping</code> (true / false / unknown) using Gym's detector, logs loop metrics, saves the label, and can optionally zero the reward of looping answers.</dd>
+  <dt>Status</dt><dd><span class="verdict open">Not obsolete; still needed.</span> Gym main does not have the detector yet, and no Gym bump adds the RL wiring. The review asks for fixes first (C1–C9).</dd>
+</dl></div>
+
+<p>Gym PR #6846 adds one shared text detector,
+<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/rollouts/looping.py#L23-L42"><code>LoopingAssessor</code></a>,
+and uses it in Gym's own <span class="tip" tabindex="0" data-tip="ng_collect_rollouts: the Gym command that collects rollouts for evaluation. It reads its own assess_looping setting.">evaluation collector</span>.
+RL does not use that collector. It calls Gym's
+<span class="tip" tabindex="0" data-tip="run_examples sends rows to Gym's agents and returns raw results. It has no loop-check option.">run_examples</span>, which never checks for loops. So RL must call the
+detector itself
+(<a href="https://github.com/NVIDIA-NeMo/RL/blob/350fc7d8a57407f3a02ed1cdeec5988e316bfd93/nemo_rl/environments/nemo_gym.py#L2026-L2034">nemo_gym.py</a>),
+and then carry the label through its own training loops. That carrying is most of this PR.</p>
+
+<h2>Where each piece comes from</h2>
+
+<svg viewBox="0 0 940 560" role="img" aria-label="Which Gym commits have the detector, and the path of one answer's loop label through RL">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--dim)"/></marker></defs>
+<text class="hd" x="14" y="22">① Which Gym commit has nemo_gym/rollouts/looping.py?</text>
+<rect class="no" x="14" y="34" width="212" height="54" rx="7"/><text class="tb" x="26" y="55">RL main's pin</text><text class="m" x="26" y="74">9e2e5d0 ✗</text>
+<rect class="no" x="240" y="34" width="212" height="54" rx="7"/><text class="tb" x="252" y="55">bump bot PR #5432</text><text class="m" x="252" y="74">91666f9 ✗</text>
+<rect class="no" x="466" y="34" width="212" height="54" rx="7"/><text class="tb" x="478" y="55">Gym main today</text><text class="m" x="478" y="74">dd09637 ✗</text>
+<rect class="yes" x="692" y="34" width="234" height="54" rx="7"/><text class="tb" x="704" y="55">Gym #6846 head (open)</text><text class="m" x="704" y="74">001df4f ✓  ← #5484 pins this</text>
+
+<text class="hd" x="14" y="122">② One answer's loop label, end to end</text>
+<rect class="gym" x="14" y="136" width="270" height="92" rx="8"/>
+<text class="o" x="26" y="156">Gym (#6846)</text>
+<a href="https://github.com/NVIDIA-NeMo/Gym/blob/001df4f9dff48fd97d0f140ca643e2131705fdf5/nemo_gym/rollouts/looping.py#L44"><text x="26" y="176">LoopingAssessor.assess(response)</text></a>
+<text class="m" x="26" y="196">"The answer is 42 because…" ×400</text>
+<text class="m" x="26" y="214">→ True   (clean text → False)</text>
+
+<rect class="bump" x="14" y="250" width="270" height="92" rx="8"/>
+<text class="tb" x="26" y="270">A Gym bump (bot)</text>
+<text class="t" x="26" y="290">moves the Gym version pointer</text>
+<text class="t" x="26" y="308">and regenerates uv.lock.</text>
+<text class="d" x="26" y="328">Changes no RL code. Makes ① available.</text>
+
+<path class="arr" d="M286 182 L330 182"/>
+<rect class="rl" x="334" y="136" width="592" height="402" rx="8"/>
+<text class="g" x="348" y="156">RL wiring — only #5460 adds this</text>
+
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/350fc7d8a57407f3a02ed1cdeec5988e316bfd93/nemo_rl/environments/nemo_gym.py#L2026-L2034"><text x="348" y="180">NemoGym actor calls the detector (env.nemo_gym.assess_looping)</text></a>
+<text class="m" x="348" y="198">row {reward: 1.0, is_looping: true}</text>
+
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/350fc7d8a57407f3a02ed1cdeec5988e316bfd93/nemo_rl/experience/rollouts.py#L3580-L3581"><text x="348" y="226">batch columns is_looping + verifier_reward</text></a>
+<text class="m" x="348" y="244">is_looping [true, false, null, false]  verifier_reward [1, 0, 1, 0]</text>
+
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/350fc7d8a57407f3a02ed1cdeec5988e316bfd93/nemo_rl/experience/metric_utils.py#L21-L51"><text x="348" y="272">metrics, counted before dynamic sampling drops groups</text></a>
+<text class="m" x="348" y="290">looping/rate 1/3   looping/coverage 3/4</text>
+
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/350fc7d8a57407f3a02ed1cdeec5988e316bfd93/nemo_rl/experience/rollouts.py#L3300-L3307"><text x="348" y="318">training JSONL</text></a>
+<text class="m" x="348" y="336">{"metadata": {"is_looping": true}, "verifier_rewards": 1.0}</text>
+
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/350fc7d8a57407f3a02ed1cdeec5988e316bfd93/nemo_rl/experience/rollout_recovery.py#L165-L173"><text x="348" y="364">saved in rollout checkpoints, restored on resume</text></a>
+<text class="m" x="348" y="382">reward log context {…, is_looping: true}</text>
+
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/350fc7d8a57407f3a02ed1cdeec5988e316bfd93/nemo_rl/algorithms/reward_functions.py#L145-L157"><text x="348" y="410">optional: zero_looping_rewards (off by default)</text></a>
+<text class="m" x="348" y="428">learning rewards [1, 0, 1, 0] → [0, 0, 1, 0]   ⚠ see page 2</text>
+
+<text class="t" x="348" y="456">Wired into 5 training loops: classic GRPO, async GRPO,</text>
+<text class="t" x="348" y="474">synchronous TransferQueue GRPO, PPO, SingleController (incl. Forest).</text>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/350fc7d8a57407f3a02ed1cdeec5988e316bfd93/nemo_rl/environments/nemo_gym.py#L315-L336"><text x="348" y="498">startup check: zeroing needs assess_looping on every Gym shard</text></a>
+<text class="d" x="348" y="522">44 files, +816 −81. None of it is a Gym file, the Gym pointer, or uv.lock.</text>
+
+<rect class="gym" x="14" y="372" width="14" height="12" rx="2"/><text class="d" x="34" y="382">Gym code (PR #6846)</text>
+<rect class="bump" x="14" y="394" width="14" height="12" rx="2"/><text class="d" x="34" y="404">what a Gym bump changes</text>
+<rect class="rl" x="14" y="416" width="14" height="12" rx="2"/><text class="d" x="34" y="426">RL code only this PR adds</text>
+<rect class="no" x="14" y="438" width="14" height="12" rx="2"/><text class="d" x="34" y="448">commit lacks the detector</text>
+</svg>
+
+<h2>The three questions</h2>
+<div class="tbl"><table>
+<tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Is #5460 obsolete because Gym main already has this?</td>
+<td><b>No.</b> <code>nemo_gym/rollouts/looping.py</code> is missing on Gym main (<code>dd09637</code>) and on RL main's pin (<code>9e2e5d0</code>). Only the head of the still-open
+<a href="https://github.com/NVIDIA-NeMo/Gym/pull/6846">Gym #6846</a> has it, and <a href="https://github.com/NVIDIA-NeMo/RL/pull/5484">#5484</a> pins exactly that commit. Even after #6846 merges, Gym gives only the detector; the green box above is RL code.</td></tr>
+<tr><td>Will the Gym bump automation take care of it?</td>
+<td><b>No.</b> A bot opens a "ci: Bump Gym to &lt;sha&gt;" PR about once a day. Its own commit changes only the Gym pointer and <code>uv.lock</code>; people then add fix-up commits by hand.
+The open one, <a href="https://github.com/NVIDIA-NeMo/RL/pull/5432">#5432</a>, points at <code>91666f9</code>, which lacks the detector. Watch the order: if a bot bump lands after #5484 but before #6846 merges, the pin moves to a Gym without <code>LoopingAssessor</code>. With <code>assess_looping: true</code> a run would then fail at its first finished answer (review C5 asks for a clear startup error instead).</td></tr>
+<tr><td>Does #5460 add anything a typical bump lacks?</td>
+<td><b>Yes, all of its 44 files.</b> A bump makes the detector importable. #5460 adds: the call into the detector inside the RL Gym actor; the config key and a startup check across shards; the <code>is_looping</code> and <code>verifier_reward</code> columns; loop metrics pooled across dynamic-sampling batches; JSONL fields; saving the label in rollout checkpoints; and optional reward zeroing in five training loops. None of it would exist after a bump alone.</td></tr>
+</table></div>
+
+<div class="hl"><strong>So what.</strong> Keep #5460, and land it after #5484, once #5484 points at Gym #6846's merge commit on Gym main.
+Before it lands, the review asks for one real fix — loop zeroing must cap rewards at 0, not set them to 0
+(<a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-5460-loop-reward-cap.html">page 2</a>) — plus a clear error when the Gym build lacks the detector, metrics that stay quiet when the check is off, and tests that run the real detector.</div>
+<p class="cref">Review comments:
+ <a href="https://github.com/NVIDIA-NeMo/RL/pull/5460#discussion_r4762643443">C1 reward cap</a>
+ <a href="https://github.com/NVIDIA-NeMo/RL/pull/5460#discussion_r4762643491">C4 metrics when off</a>
+ <a href="https://github.com/NVIDIA-NeMo/RL/pull/5460#discussion_r4762643495">C5 Gym import check</a>
+ <a href="https://github.com/NVIDIA-NeMo/RL/pull/5460#discussion_r4762643525">C9 training evidence</a></p>
+
+</div>
+</body>
+</html>

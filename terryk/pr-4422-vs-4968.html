@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NVIDIA-NeMo/RL #4422 vs #4968 — who makes the mask, who decides the vote</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922}
+:root[data-theme="light"]{--bg:#ffffff;--surface:#f6f8fa;--surface2:#eaeef2;--border:#d0d7de;--text:#1f2328;
+  --dim:#59636e;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 70px}
+h1{font-size:22px;margin:0 0 8px;line-height:1.3}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--surface2);padding:1.5px 5px;border-radius:5px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.sub{color:var(--dim);font-size:13.5px;margin:0 0 16px}
+#theme-toggle{position:fixed;top:14px;right:16px;z-index:200;background:var(--surface);
+  border:1px solid var(--border);color:var(--text);border-radius:20px;padding:6px 12px;
+  font:13px/1 ui-monospace,Menlo,monospace;cursor:pointer}
+.status{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 16px 10px;margin:0 0 20px}
+.status dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0}
+.status dt{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding-top:2px}
+.status dd{margin:0;font-size:14px}
+.verdict{font-weight:700}.verdict.prop{color:var(--orange)}
+.bg{border-left:3px solid var(--accent);background:var(--surface);padding:10px 14px;margin:0 0 16px;font-size:14px;border-radius:0 8px 8px 0}
+.tip{border-bottom:1px dotted var(--dim);cursor:help;position:relative;outline:none}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:1.7em;z-index:60;
+  width:max-content;max-width:min(340px,80vw);white-space:normal;background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:6px;padding:7px 10px;font:13px/1.45 -apple-system,sans-serif;
+  font-weight:400;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+svg{max-width:100%;height:auto;display:block;margin:14px 0}
+svg .lbl{fill:var(--text);font:12.5px ui-monospace,Menlo,monospace}
+svg .lane{fill:var(--text);font:bold 13px -apple-system,sans-serif}
+svg .note{fill:var(--dim);font:11px -apple-system,sans-serif}
+svg .hdr{fill:var(--accent);font:bold 12px -apple-system,sans-serif}
+svg .vote{fill:var(--green);fill-opacity:.35;stroke:var(--green);stroke-width:1.4}
+svg .noloss{fill:var(--orange);fill-opacity:.35;stroke:var(--orange);stroke-width:1.4}
+svg .out{fill:var(--dim);fill-opacity:.12;stroke:var(--dim);stroke-width:1.2;stroke-dasharray:4 3}
+svg .num{fill:var(--text);font:bold 14px ui-monospace,Menlo,monospace}
+svg .numbad{fill:var(--red);font:bold 14px ui-monospace,Menlo,monospace}
+svg .sep{stroke:var(--border);stroke-width:1}
+svg a text{text-decoration:underline;fill:var(--accent);font:11px ui-monospace,Menlo,monospace}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--surface2)}
+.pc{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 4px}
+.pc .add{color:var(--green);font-weight:600}
+.pc .del{color:var(--red);text-decoration:line-through}
+.pc .cm{color:var(--dim)}
+.pc .who{color:var(--orange)}
+.pc a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.pclbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 0}
+.pcref{font-size:12.5px;color:var(--dim);margin:2px 0 10px}
+.hl{border-left:3px solid var(--green);background:var(--surface);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+.cref{margin:6px 0 0;font-size:13px}
+.cref a{display:inline-block;padding:4px 10px;border:1px solid var(--border);border-radius:16px;background:var(--surface);font:12.5px ui-monospace,Menlo,monospace}
+ul{padding-left:20px}
+
+.verdict.good{color:var(--green)}.verdict.open{color:var(--red)}
+svg .own4422{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:1.4}
+svg .own4968{fill:var(--green);fill-opacity:.14;stroke:var(--green);stroke-width:1.4}
+svg .bad{fill:var(--red);fill-opacity:.14;stroke:var(--red);stroke-width:1.6}
+svg .data{fill:var(--surface);stroke:var(--border);stroke-width:1}
+svg .chip4422{fill:var(--accent)}svg .chip4968{fill:var(--green)}svg .chipbad{fill:var(--red)}
+svg .chiptxt{fill:var(--bg);font:bold 10.5px -apple-system,sans-serif}
+svg .arrow{stroke:var(--dim);stroke-width:1.4;fill:none;marker-end:url(#ah)}
+svg .red{fill:var(--red);font:bold 12px ui-monospace,Menlo,monospace}
+svg .grn{fill:var(--green);font:bold 12px ui-monospace,Menlo,monospace}
+.where{border-left:4px solid var(--accent);background:var(--surface);padding:6px 12px;margin:6px 0 10px;font-size:14px}
+.warn{border-left:3px solid var(--red);background:var(--surface);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+td.y{color:var(--green);font-weight:600}td.n{color:var(--red);font-weight:600}td.o{color:var(--orange);font-weight:600}
+</style>
+
+<script>(function(){try{if(localStorage.getItem('gh-pages-theme')==='light')
+  document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+</head><body>
+<button id="theme-toggle" aria-label="Toggle light/dark theme">🌙 dark</button>
+<script>(function(){var r=document.documentElement,K='gh-pages-theme';
+  function lbl(){var b=document.getElementById('theme-toggle');if(b)b.textContent=r.getAttribute('data-theme')==='light'?'☀ light':'🌙 dark';}
+  function wire(){var b=document.getElementById('theme-toggle');if(!b)return;
+    b.onclick=function(){if(r.getAttribute('data-theme')==='light'){r.removeAttribute('data-theme');try{localStorage.setItem(K,'dark')}catch(e){}}
+      else{r.setAttribute('data-theme','light');try{localStorage.setItem(K,'light')}catch(e){}}lbl();};lbl();}
+  document.readyState!=='loading'?wire():document.addEventListener('DOMContentLoaded',wire);})();</script>
+<div class="wrap">
+<h1>Does #4968 already do what #4422 does? No: #4422 decides which rollouts get masked, #4968 decides whether a masked one still counts</h1>
+<p class="sub"><a href="https://github.com/NVIDIA-NeMo/RL/pull/4422">#4422</a> (open) compared with
+<a href="https://github.com/NVIDIA-NeMo/RL/pull/4968">#4968</a> (merged as <a href="https://github.com/NVIDIA-NeMo/RL/commit/36785812c69e54580500730a3118bb519b5e3261"><code>3678581</code></a>).
+#4422 code pinned to head <a href="https://github.com/NVIDIA-NeMo/RL/tree/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45"><code>72e80ca</code></a>; main pinned to <a href="https://github.com/NVIDIA-NeMo/RL/tree/75d9ebc37d65c5559be0efdc90a076924dafa67f"><code>75d9ebc</code></a>.
+Earlier page on #4968 alone: <a href="https://terrykong.github.io/gh-pages-poc/terryk/pr-4968-who-votes-exclude-infra.html">who votes under exclude_infra</a> (written before it merged; it merged with <code>exclude_infra</code> as the default).</p>
+
+<div class="status"><dl>
+<dt>#4968 (main)</dt><dd>Never creates a mask. For rows the environment already masked, it reads Gym's <span class="tip" tabindex="0" data-tip="A string in Gym's verify response saying why a sample failed, such as agent_timeout or verifier_error.">failure_kind</span> and lets a masked reward vote in the group baseline only if the policy caused it. This is now the default (<a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/algorithms/grpo.py#L415-L417"><code>exclude_infra</code></a>).</dd>
+<dt>#4422 (open)</dt><dd>Creates masks: operator <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/experience/mask_sample_rules.py#L76">rules</a> flag a rollout when a Gym response field equals a value. Adds three metric families (<code>mask_rules/*</code>, <code>masking/*</code>, rollout distributions).</dd>
+<dt>Verdict</dt><dd><span class="verdict good">Not a duplicate, and nothing #4422 adds is superseded.</span> They do different jobs. They meet only in a rebase conflict on lines #4422 did not write, where main's version wins.
+<span class="verdict open">Three things go wrong once #4422 is rebased</span>, because rules set a mask but no <code>failure_kind</code>: the baseline (step 4), the <code>masking/*</code> counts (step 5), and the <code>evaluation_completed</code> example rule (C5). All are in the review.</dd>
+</dl></div>
+
+<div class="bg">Background. In GRPO each prompt gets several rollouts, and each rollout's advantage is its reward minus the group's baseline. A <b>masked</b> rollout never trains. <code>grpo.masked_reward_policy</code> decides whether its reward still counts in the baseline. Dotted words have a short explanation: hover or tap them.</div>
+
+<p>One group of 4 rollouts, using the PR's own docs rule <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/docs/guides/single-controller.md#L186-L193"><code>harness_unfinished</code></a> (<code>opencode_finished: false</code>, "agent harness hit its budget"). Rollout C hit it. Gym sent no <code>failure_kind</code>. The step-5 numbers come from running the PR's own <code>reduce_masking_stats</code> on these rows. Baselines are plain group means.</p>
+<svg viewBox="0 0 940 580" role="img" aria-label="One prompt group through both PRs">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--dim)"/></marker></defs>
+<rect x="10" y="14" width="920" height="92" rx="8" class="data"/>
+<rect x="22" y="24" width="33" height="18" rx="9" class="chip4968"/>
+<text x="29" y="37" class="chiptxt">Gym</text>
+<text x="65" y="38" class="lane">1 · Gym sends 4 rollouts for one prompt</text>
+<text x="34" y="60" class="lbl">A: reward 1     B: reward 0</text>
+<text x="34" y="79" class="lbl">C: reward 0, opencode_finished: false, failure_kind: (none)</text>
+<text x="34" y="98" class="lbl">D: reward 1</text>
+<line x1="470" y1="106" x2="470" y2="122" class="arrow"/>
+<rect x="10" y="124" width="920" height="92" rx="8" class="own4422"/>
+<rect x="22" y="134" width="47" height="18" rx="9" class="chip4422"/>
+<text x="29" y="147" class="chiptxt">#4422</text>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/experience/rollout_manager.py#L2081-L2085"><text x="79" y="148" style="font:bold 12.5px -apple-system,sans-serif;text-decoration:underline;fill:var(--text)">2 · rule harness_unfinished matches C</text></a>
+<text x="34" y="170" class="lbl">mask_sample  [A 0, B 0, C 1, D 0]   ← rule sets the flag only</text>
+<text x="34" y="189" class="note">no failure_kind is set: a rule cannot say why C failed</text>
+<line x1="470" y1="216" x2="470" y2="232" class="arrow"/>
+<rect x="10" y="234" width="920" height="92" rx="8" class="own4968"/>
+<rect x="22" y="244" width="93" height="18" rx="9" class="chip4968"/>
+<text x="29" y="257" class="chiptxt">#4968 · main</text>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/experience/rollouts.py#L463-L478"><text x="125" y="258" style="font:bold 12.5px -apple-system,sans-serif;text-decoration:underline;fill:var(--text)">3 · infra_failure_flags: masked AND kind not a policy kind</text></a>
+<text x="34" y="280" class="lbl">infra        [0, 0, 1, 0]   → sample_mask [1, 1, 0, 1]</text>
+<text x="34" y="299" class="note">default exclude_infra: C counts as an infrastructure failure, weight 0</text>
+<line x1="470" y1="326" x2="470" y2="342" class="arrow"/>
+<rect x="10" y="344" width="920" height="92" rx="8" class="own4968"/>
+<rect x="22" y="354" width="93" height="18" rx="9" class="chip4968"/>
+<text x="29" y="367" class="chiptxt">#4968 · main</text>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/algorithms/grpo.py#L3055"><text x="125" y="368" style="font:bold 12.5px -apple-system,sans-serif;text-decoration:underline;fill:var(--text)">4 · GRPO baseline: rows with weight &gt; 0 vote</text></a>
+<text x="34" y="390" class="red">votes [1, 1, 0, 1]   baseline 0.67   (under include: 0.50)</text>
+<text x="34" y="409" class="note">the PR&#x27;s docs say C &#x27;still counts as a failure for its siblings&#x27; — no longer true</text>
+<line x1="470" y1="436" x2="470" y2="452" class="arrow"/>
+<rect x="10" y="454" width="920" height="92" rx="8" class="bad"/>
+<rect x="22" y="464" width="47" height="18" rx="9" class="chipbad"/>
+<text x="29" y="477" class="chiptxt">#4422</text>
+<a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/algorithms/single_controller_utils/masking_stats.py#L128"><text x="79" y="478" style="font:bold 12.5px -apple-system,sans-serif;text-decoration:underline;fill:var(--text)">5 · masking_stats: sample_mask &gt; 0 means &#x27;has tokens&#x27;</text></a>
+<text x="34" y="500" class="red">placeholder_rows 1   env_flag_rows 0   masked_rows 0</text>
+<text x="34" y="519" class="note">under include the same rows give placeholder 0, env_flag 1, masked 1</text>
+<rect x="22" y="560" width="12" height="12" class="own4422"/><text x="40" y="571" class="note">added by #4422 (open PR)</text>
+<rect x="200" y="560" width="12" height="12" class="own4968"/><text x="218" y="571" class="note">already on main from #4968</text>
+<rect x="390" y="560" width="12" height="12" class="bad"/><text x="408" y="571" class="note">#4422 code that reports wrong numbers once rebased</text>
+</svg>
+
+<h2>Overlap, supersede, conflict: piece by piece</h2>
+<table>
+<tr><th>#4422 piece</th><th>What #4968 did to it</th><th>Verdict</th></tr>
+<tr><td><code>env.mask_sample_rules</code> (field = value → <code>mask_sample</code>)</td><td>Nothing on main creates masks from rules. But main now reads every mask through <a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/experience/rollouts.py#L463-L478"><code>infra_failure_flags</code></a>, and a rule sets no kind.</td><td class="o">Still new, but means something else</td></tr>
+<tr><td>Which masked rows vote in the SC baseline (<a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/algorithms/single_controller_utils/advantage_stage.py#L687-L692"><code>== "include"</code></a>)</td><td>Main replaced this line with <a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/algorithms/grpo.py#L3055"><code>_votes_by_dataset_weight</code></a>, which handles all three policies. #4422 did not write the old line: it is in #4422's merge base.</td><td class="o">Rebase conflict only: keep main's</td></tr>
+<tr><td><code>mask_rules/*</code> metrics</td><td>Counted from Gym responses, not from weights. Untouched.</td><td class="y">Still new, correct</td></tr>
+<tr><td><code>masking/*</code> metrics</td><td>Infra rows now get <a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/experience/payload.py#L182-L185">weight 0</a>, which <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/algorithms/single_controller_utils/masking_stats.py#L128"><code>masking_stats</code></a> reads as "placeholder".</td><td class="n">Still new, wrong after rebase</td></tr>
+<tr><td>Rollout distributions (<code>gen_tokens/*</code>, <code>groups/*</code>, …)</td><td>Use the final loss mask and the vote mask, so they follow <code>exclude_infra</code> correctly.</td><td class="y">Still new, correct</td></tr>
+<tr><td>Example rule <code>evaluation_completed: false</code></td><td>Gym's SWE-bench server <a href="https://github.com/NVIDIA-NeMo/Gym/blob/9e2e5d0ad0d1723acef1b63beb28292da16f7c5b/resources_servers/swebench/app.py#L567-L621">already masks</a> real verifier errors with <code>verifier_error</code>. It leaves "patch did not apply" unmasked on purpose, as a real model failure. The rule masks those too, and under <code>exclude_infra</code> they leave the baseline.</td><td class="n">Drop the example</td></tr>
+<tr><td>Docs and docstrings</td><td>Main's default changed from <code>include</code> to <code>exclude_infra</code>.</td><td class="n">Stale: <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/docs/guides/single-controller.md#L198">guide L198</a>, two docstrings, PR body</td></tr>
+</table>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4422#discussion_r4778708357">C5 · review comment — single-controller.md:190 (example rule)</a></p>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4422#discussion_r4778708334">C3 · review comment — single-controller.md:198 (stale docs)</a></p>
+<p><b>Merge conflicts.</b> #4422 conflicts with main in 7 files. Only 3 come from #4968: <code>setup.py</code> and <code>rollout_manager.py</code> (both PRs add a <code>RolloutManager</code> argument on the same lines), and <code>test_setup.py</code>. The other 4 come from later main commits (#5433, #4959, …). When resolving <code>test_setup.py</code>, keep main's fixture, which patches <code>validate_policy_failure_kinds</code>.</p>
+
+<h2>What would fix it — proposed, not in the PR</h2>
+<p class="where"><b>Where the fix lands: RL only, inside #4422.</b> <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/algorithms/single_controller_utils/masking_stats.py#L128"><code>masking_stats.py</code></a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/algorithms/single_controller_utils/advantage_stage.py#L807"><code>advantage_stage.py</code></a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/experience/rollout_manager.py#L2081-L2085"><code>rollout_manager.py</code></a>, <a href="https://github.com/NVIDIA-NeMo/RL/blob/72e80ca3c953e4934b5c7752c3ee0eeacbc02b45/nemo_rl/experience/mask_sample_rules.py#L76"><code>mask_sample_rules.py</code></a>, plus the guide. No Gym or #4968 change is needed.</p>
+<p><b>1. Tell placeholders from infra rows by their tokens, not their weight.</b> Real placeholders have no tokens (<a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/experience/rollout_reassembler.py#L1382-L1392">reassembler</a>). Infra rows have tokens but weight 0.</p>
+<p class="pclbl">masking_stats, before</p><pre class="pc"><span class="who"># advantage stage, per chunk (#4422 as written)</span>
+has_tokens  = sample_mask &gt; 0  <span class="cm"># placeholder rows have weight 0</span>
+placeholder = rows - has_tokens.sum()
+env_flag    = mask_sample &amp; has_tokens</pre>
+<p class="pclbl">masking_stats, the fix</p><pre class="pc"><span class="who"># advantage stage, per chunk (proposed, not in the PR)</span>
+<span class="del">has_tokens  = sample_mask &gt; 0</span>
+<span class="add">has_tokens  = <a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/algorithms/single_controller_utils/advantage_stage.py#L514">has_response_tokens</a></span>                         <span class="cm"># token_mask: placeholders have none</span>
+placeholder = rows - has_tokens.sum()
+env_flag    = mask_sample &amp; has_tokens                    <span class="cm"># C is counted again</span>
+<span class="add">infra_rows  = has_tokens &amp; (sample_mask == 0) &amp; env_flag</span>  <span class="cm"># new: masking/infra_failure_rows</span></pre>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4422#discussion_r4778708319">C1 · review comment — masking_stats.py:128</a></p>
+<p><b>2. Let a rule say what kind of failure it stands for.</b> Then <code>grpo.policy_failure_kinds</code> applies to rule hits like to any Gym mask.</p>
+<p class="pclbl">rule match, the fix</p><pre class="pc"><span class="who"># rollout manager, converting Gym results (proposed, not in the PR)</span>
+if matched:
+    extras.instance_config.mask_sample = True
+<span class="add">    if extras.failure_kind is None and rule.failure_kind:</span>  <span class="cm"># never overwrite Gym&#x27;s own kind</span>
+<span class="add">        extras.failure_kind = rule.failure_kind</span>            <span class="cm"># e.g. agent_limit → C still votes</span>
+<span class="who"># setup</span>
+<span class="add"><a href="https://github.com/NVIDIA-NeMo/RL/blob/75d9ebc37d65c5559be0efdc90a076924dafa67f/nemo_rl/environments/nemo_gym.py#L4276">validate_policy_failure_kinds</a>(shards, rule kinds)</span>          <span class="cm"># misspelled kind stops at setup</span></pre>
+<p class="cref">🔴 <a href="https://github.com/NVIDIA-NeMo/RL/pull/4422#discussion_r4778708328">C2 · review comment — rollout_manager.py:2081</a></p>
+
+<div class="warn"><b>So what.</b> #4968 did not make #4422 redundant: rules, <code>mask_rules/*</code>, <code>masking/*</code> and the rollout distributions exist only in #4422. Once rebased, though, the PR's own example rule drops agent-budget failures from the baseline, which its docs say it keeps. Its <code>masking/*</code> dashboard would also report "rules masked nothing" while they fire. Fix both in #4422 before it merges.</div>
+<p class="sub">The review-comment links open once the review is published.</p>
+</div></body></html>
