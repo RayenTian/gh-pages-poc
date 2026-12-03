@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SingleController post-rollout pump for MOPD teacher scoring and PPO privilege</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--text:#1f2328;--border:#c8d0d9;--panel:#f6f8fa;--accent:#0969da}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--text:#e6edf3;--border:#30363d;--panel:#161b22;--accent:#79b8ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:48px 22px 80px}h1,h2,h3{line-height:1.25}h1{font-size:clamp(1.9rem,4vw,2.6rem);letter-spacing:-.035em}h2{margin-top:2.4rem;border-bottom:1px solid var(--border);padding-bottom:.4rem}
+a{color:var(--accent)}nav{display:flex;gap:1em;flex-wrap:wrap}pre,code{background:var(--panel);border-radius:4px}code{padding:.1em .25em;overflow-wrap:anywhere}pre{padding:1em;overflow:auto}pre code{padding:0}.table{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:.6em;border-bottom:1px solid var(--border)}th{background:var(--panel)}li+li{margin-top:.45em}
+</style></head>
+<body><main>
+<h1>SingleController post-rollout pump for MOPD teacher scoring and PPO privilege</h1>
+<nav aria-label="Sections"><a href="#objective">Objective</a><a href="#structures">Data structures</a><a href="#flow">Execution flow</a><a href="#lifecycle">Correctness and lifecycle</a><a href="#validation">Validation</a></nav>
+<h2 id="objective">1. Objective</h2>
+<p>Allow rollout generation to continue once the replay buffer owns a completed group, while keeping the group unavailable to training until all required fields are present.</p>
+<p>Consider group A with one rollout slot, two replay slots, and a slow teacher. Once A’s rows are in TQ, <code>commit()</code> hands A to the buffer and returns. The rollout slot can start group B while the teacher scores A. A continues to occupy its replay slot. The sampler can select A only after the teacher finishes and the buffer publishes the resulting metadata.</p>
+<p>This gives callers two distinct guarantees:</p>
+<ul><li>A successful <code>commit()</code> means the replay buffer owns the group and its cleanup.</li><li><code>slot.state == GroupState.READY</code> means training may select the group.</li></ul>
+<h2 id="structures">2. Data structures</h2>
+<p>Add two types in the module that defines <code>TQReplayBuffer</code>.</p>
+<pre><code>class GroupState(Enum):
+    RESERVED = auto()
+    ROLLOUT_WRITTEN = auto()
+    READY = auto()
+
+
+@dataclass
+class ReplaySlot:
+    state: GroupState = GroupState.RESERVED
+    meta: KVBatchMeta | None = None
+    post_rollout_work_available: bool = False
+    extra_env_info: dict[str, Any] | None = None</code></pre>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>state</code></td><td><code>RESERVED</code> means a slot has been allocated. <code>ROLLOUT_WRITTEN</code> means the buffer owns the canonical rollout rows. <code>READY</code> means all training fields are available.</td></tr>
+<tr><td><code>meta</code></td><td>Initially holds the rollout metadata. On successful completion, the buffer replaces it with the metadata returned by the processor.</td></tr>
+<tr><td><code>post_rollout_work_available</code></td><td>True while a processor can claim the group. Claiming clears the flag immediately, even if inference takes several more seconds.</td></tr>
+<tr><td><code>extra_env_info</code></td><td>Holds the context until claim. MOPD uses it to select a teacher. Privileged PPO uses it to build the critic’s reference prefix. Preserve both <code>None</code> and <code>{}</code> as valid inputs.</td></tr>
+</tbody></table></div>
+<p>Replace <code>TQReplayBuffer.meta_list</code> and <code>ready_list</code> with <code>slots: list[ReplaySlot]</code>. Keep the existing arrays for group IDs, weight versions, target steps, and staging keys aligned with <code>slots</code> when reserving or removing a group.</p>
+<p>Move the processor registry from <code>TQReplayBuffer._post_write_enrichers</code> to <code>SingleController._post_rollout_processors</code>. Add <code>register_post_rollout_processor(fn)</code> and preserve registration order and the existing asynchronous <code>enrich(meta, extra_env_info)</code> signature. After registration, configure the buffer with <code>post_rollout_enabled = bool(self._post_rollout_processors)</code>.</p>
+<p><code>claim_post_rollout()</code> returns <code>(group_id, meta, extra_env_info)</code> or <code>None</code>. The design requires no FIFO, claim set, wake-up event, or additional work-item class. <code>KVBatchMeta</code> keeps its existing format.</p>
+<h2 id="flow">3. Execution flow</h2>
+<h3>Register processors at startup</h3>
+<div class="table"><table><thead><tr><th>Configuration</th><th>Registered processor</th><th>When the group becomes <code>READY</code></th></tr></thead><tbody>
+<tr><td>Standard GRPO or PPO</td><td>None</td><td>Inside <code>commit()</code>, after the rollout rows are written</td></tr>
+<tr><td>MOPD</td><td><code>TQTeacherLogprobCoordinator.enrich</code></td><td>After teacher inference writes its outputs</td></tr>
+<tr><td>PPO with privileged value</td><td><code>PrivilegePrefixStore.enrich</code></td><td>After the reference prefix is cached and the row tags identify it</td></tr>
+</tbody></table></div>
+<p>If at least one processor is registered, <code>_run_pumps()</code> starts and supervises one long-lived <code>_post_rollout_pump()</code> alongside the rollout and train pumps. The controller owns the pump. The pump calls the buffer to claim and complete work.</p>
+<p>For PPO, only reference-prefix preparation moves. The train pump still selects the training batch before critic inference, preserving the critic-weight version used to compute advantages.</p>
+<h3>Submit a group</h3><ol>
+<li><code>reserve()</code> creates a <code>ReplaySlot</code> in <code>RESERVED</code>.</li>
+<li>In the ordinary path, <code>commit()</code> writes the rollout rows to TQ. In the token-capture path, <code>commit_finalized()</code> validates and adopts rows already written by the finalizer.</li>
+<li>Both paths record the metadata, applicable weight versions, and staging keys, then set the slot to <code>ROLLOUT_WRITTEN</code>.</li>
+<li>If post-processing is disabled, the buffer calls <code>_mark_ready(group_id, meta)</code> and returns. Otherwise it stores <code>extra_env_info</code>, sets <code>post_rollout_work_available = True</code>, and returns.</li></ol>
+<p>The submitting path owns rollback until handoff succeeds. After handoff, the replay buffer owns the rows and replay-capacity permit. Token capture continues to obtain teacher routing information and privileged prompt context through <code>_finalized_env_info()</code>.</p>
+<h3>Claim and process a group</h3>
+<p><code>claim_post_rollout()</code> scans live slots for the first group satisfying:</p>
+<pre><code>slot.state is GroupState.ROLLOUT_WRITTEN and slot.post_rollout_work_available</code></pre>
+<p>It captures the group ID, metadata, and environment context, clears <code>post_rollout_work_available</code>, and sets <code>slot.extra_env_info = None</code>. The processor task retains the original context. The scan and claim run without an <code>await</code>, so the same work cannot be claimed twice.</p>
+<p>The long-lived pump creates one short-lived asyncio task per claimed group and supervises those tasks with <code>asyncio.TaskGroup</code>. This lets teacher B make progress while teacher A is busy. The existing coordinator continues to serialize calls to the same physical teacher. Replay capacity bounds the number of groups in flight. When no group is claimable, the pump waits 5 ms before trying again, matching the existing train-pump polling interval.</p>
+<p>Each task passes the metadata returned by one registered processor to the next. Once all processors succeed, it calls <code>buffer.complete_post_rollout(group_id, final_meta)</code>.</p>
+<h3>Publish the result</h3>
+<p>Both immediate and asynchronous completion share <code>_mark_ready()</code>. It looks up the slot again by <code>group_id</code>, validates its state, stores <code>final_meta</code>, and only then sets <code>state = READY</code>. Looking up the group again matters because other slots may have been removed during inference. Duplicate completion and unknown group IDs are errors.</p>
+<div class="table"><table><thead><tr><th>Group A</th><th><code>state</code></th><th><code>post_rollout_work_available</code></th><th>Selectable for training</th></tr></thead><tbody>
+<tr><td>Slot reserved</td><td><code>RESERVED</code></td><td>False</td><td>No</td></tr>
+<tr><td>Rows written, waiting for claim</td><td><code>ROLLOUT_WRITTEN</code></td><td>True</td><td>No</td></tr>
+<tr><td>Claimed, processor running</td><td><code>ROLLOUT_WRITTEN</code></td><td>False</td><td>No</td></tr>
+<tr><td>Final metadata published</td><td><code>READY</code></td><td>False</td><td>Yes</td></tr>
+</tbody></table></div>
+<h2 id="lifecycle">4. Correctness and lifecycle</h2><ul>
+<li><strong>MOPD and full vocabulary.</strong> Reuse the existing coordinator’s routing, physical-teacher locks, padding cleanup, and cancellation handling. Publish the metadata <strong>returned by <code>enrich()</code></strong>. Sampled-token MOPD needs teacher logprobs. Full-vocabulary logits mode also needs the logits field. Hidden-state mode needs both the hidden states and the per-row teacher index used to select the correct LM head. Tensor payloads remain in TQ.</li>
+<li><strong>PPO privilege.</strong> Preserve one cached prefix per prompt and one reference per group. Coalesce simultaneous cache misses for the same prompt. If prefix creation succeeds but the group fails before publication, release that group’s reference while preserving references held by other groups.</li>
+<li><strong>Sampling and cleanup.</strong> Update each consumer of <code>ready_list</code> according to its purpose. The sampler selects only <code>READY</code>. Cleanup intended for empty reservations accepts only <code>RESERVED</code>. A <code>ROLLOUT_WRITTEN</code> group already owns rows that a processor may be reading.</li>
+<li><strong>Token capture.</strong> Preserve canonical rows, staging keys, routing context, and weight-version bounds across finalizer handoff. Emit the training-visible publication event when the buffer sets <code>READY</code>, so traces distinguish finalizer handoff from successful scoring.</li>
+<li><strong>End of input.</strong> After the last rollout returns, continue claiming available groups and await every in-flight processing task. Only then tell the train pump that no more ready groups can arrive. An empty scan can also mean the last group is still being scored.</li>
+<li><strong>Failure and early stop.</strong> Stop taking new work, cancel or drain in-flight tasks, and wait for worker calls that may still access TQ. Then clear unpublished rows, staging keys, privilege references, slots, and permits exactly once. Report teacher failures with group and routing context. A failed teacher call must not trigger rollout regeneration.</li>
+<li><strong>Checkpoint and restore.</strong> Block new handoffs while allowing already accepted groups to finish or clean up. Take the exclusive snapshot only after this work drains. An asynchronous completion uses its own valid checkpoint protection. Preserve the existing checkpoint representation and restore saved groups as <code>READY</code> slots. Capture the privilege cache consistently with its row tags and retain the existing full-vocabulary teacher-index validation.</li>
+</ul>
+<h2 id="validation">5. Validation</h2>
+<h3>Deterministic CPU tests</h3>
+<p>Pause a fake teacher or privilege builder after group A is claimed. With one rollout slot and two replay slots, verify all three observations at the same time: A’s submission has returned, B has started, and the sampler cannot select A. Release the processor and verify that A becomes selectable exactly once. Repeat through ordinary commit and finalizer commit. With replay capacity reduced to one, verify that B waits.</p>
+<p>Also cover duplicate claims, unchanged delivery of <code>None</code> and <code>{}</code>, direct publication without processors, concurrency across physical teachers, serialization for shared teachers, both full-vocabulary payloads, shared privilege prefixes, and reference cleanup. Exercise EOF, failure, cancellation, and checkpoint at both boundaries: before claim and after claim but before completion.</p>
+<h3>Five 100-step training runs</h3>
+<div class="table"><table><thead><tr><th>Run</th><th>Required runtime evidence</th></tr></thead><tbody>
+<tr><td>Standard PPO</td><td>No post-rollout pump starts. Groups become ready inside commit. Both policy and critic complete optimizer updates.</td></tr>
+<tr><td>Privileged PPO</td><td>The pump runs prefix preparation. Published rows carry the expected prefix tags, and the critic reads the matching prefix.</td></tr>
+<tr><td>Standard MOPD</td><td>Ordinary <code>commit()</code> hands off the group. An independent task runs teacher scoring. The sampler receives teacher logprobs.</td></tr>
+<tr><td>Full-vocabulary MOPD with <code>hidden_states</code></td><td>Training reads hidden states and the teacher index and selects the corresponding LM head. CPU tests separately cover the logits payload.</td></tr>
+<tr><td>MOPD with token capture</td><td>Trace the same group through <code>commit_finalized()</code>, claim, teacher routing, scoring, publication, and training consumption. Verify cleanup of canonical rows and staging keys.</td></tr>
+</tbody></table></div>
+<p>Run each recipe’s <code>check_metrics</code> after 100 optimizer steps. Use group-level events to verify that the intended execution path ran, and training metrics to assess numerical regressions.</p>
+</main></body></html>
